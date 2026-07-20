@@ -70,7 +70,7 @@ async function handleNetworkFirstRequest(request) {
     const response = await fetch(request);
 
     if (response.ok) {
-      await cache.put(request, response.clone());
+      await putInCacheIfPossible(cache, request, response.clone());
     }
 
     return response;
@@ -102,8 +102,17 @@ async function handleCacheFirstRequest(request) {
 
   if (response.ok) {
     const cache = await caches.open(CACHE_NAME);
-    await cache.put(request, response.clone());
+    await putInCacheIfPossible(cache, request, response.clone());
   }
 
   return response;
+}
+
+async function putInCacheIfPossible(cache, request, response) {
+  try {
+    await cache.put(request, response);
+  } catch {
+    // Some embedded Chromium installs have a small Cache Storage quota.
+    // Large catalog assets must still be usable even when offline caching fails.
+  }
 }

@@ -10,9 +10,11 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
-GTFS_PATH = Path(os.environ.get("TBM_GTFS_ZIP", "/tmp/tbm_gtfs.zip"))
-OUTPUT_PATH = Path(__file__).resolve().parents[1] / "src" / "tbmBusCatalog.json"
-SUPPORTED_ROUTE_TYPES = {"0", "3", "4"}
+NETWORKS = {
+    "tcl": ("TCL_GTFS_ZIP", "/tmp/lyon_tcl_gtfs.zip", {"3", "11"}, "GTFS TCL officiel"),
+    "t2c": ("T2C_GTFS_ZIP", "/tmp/t2c_gtfs.zip", {"0", "3"}, "GTFS T2C officiel"),
+    "tbm": ("TBM_GTFS_ZIP", "/tmp/tbm_gtfs.zip", {"0", "3", "4"}, "GTFS TBM officiel"),
+}
 
 
 @dataclass(frozen=True)
@@ -34,15 +36,24 @@ def iter_csv_rows(archive: zipfile.ZipFile, filename: str):
 
 
 def main() -> int:
-    if not GTFS_PATH.exists():
-        print(f"GTFS file not found: {GTFS_PATH}", file=sys.stderr)
+    if len(sys.argv) != 2 or sys.argv[1] not in NETWORKS:
+        print(f"Usage: {Path(sys.argv[0]).name} {'|'.join(NETWORKS)}", file=sys.stderr)
+        return 2
+
+    network = sys.argv[1]
+    env_name, default_path, route_types, source_label = NETWORKS[network]
+    gtfs_path = Path(os.environ.get(env_name, default_path))
+    output_path = Path(__file__).resolve().parents[1] / "src" / f"{network}BusCatalog.json"
+
+    if not gtfs_path.exists():
+        print(f"GTFS file not found: {gtfs_path}", file=sys.stderr)
         return 1
 
-    with zipfile.ZipFile(GTFS_PATH) as archive:
+    with zipfile.ZipFile(gtfs_path) as archive:
         routes: dict[str, dict[str, str]] = {}
 
         for row in iter_csv_rows(archive, "routes.txt"):
-            if row["route_type"] in SUPPORTED_ROUTE_TYPES:
+            if row["route_type"] in route_types:
                 routes[row["route_id"]] = row
 
         trips: dict[str, TripRecord] = {}
@@ -132,7 +143,9 @@ def main() -> int:
 
         for route_id, route_row in sorted(
             routes.items(),
-            key=lambda item: item[1]["route_short_name"],
+            key=lambda item: (item[1].get("route_sort_order", ""), item[1]["route_short_name"])
+            if network == "t2c"
+            else item[1]["route_short_name"],
         ):
             route_patterns = patterns_by_route.get(route_id, [])
 
@@ -234,13 +247,15 @@ def main() -> int:
                 continue
 
             schedule_key = f"{route_id}|{direction_id}|{stop_id}"
-            stop_schedules[schedule_key].append([service_index, sorted(set(departures))])
+            stop_schedules[schedule_key].append(
+                [service_index, sorted(set(departures))]
+            )
 
     catalog = {
         "source": {
             "type": "official_gtfs_snapshot",
-            "label": "GTFS TBM officiel",
-            "generatedFrom": str(GTFS_PATH),
+            "label": source_label,
+            "generatedFrom": str(gtfs_path),
         },
         "stops": sorted(stops.values(), key=lambda stop: (str(stop["name"]).lower(), str(stop["id"]))),
         "lines": lines,
@@ -251,10 +266,10 @@ def main() -> int:
         },
     }
 
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PATH.write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"Wrote {OUTPUT_PATH}")
+    print(f"Wrote {output_path}")
     print(f"Stops: {len(catalog['stops'])}")
     print(f"Lines: {len(catalog['lines'])}")
     print(f"Patterns: {sum(len(line['patterns']) for line in catalog['lines'])}")

@@ -1,75 +1,71 @@
 import type { TransportAdapter } from "../services/api/tclClient";
-import { createTclAdapter, normalizeTclRealtimeLineReference } from "../services/api/adapters/tclAdapter";
-import { createT2cAdapter, normalizeT2cRealtimeLineReference } from "../services/api/adapters/t2cAdapter";
-import { createTbmAdapter, normalizeTbmRealtimeLineReference } from "../services/api/adapters/tbmAdapter";
-import type { CityRealtimeConfig, RealtimeProviderId } from "../services/realtime/types";
+import {
+  createTransportAdapter,
+  normalizeT2cRealtimeLineReference,
+  normalizeTbmRealtimeLineReference,
+  normalizeTclRealtimeLineReference
+} from "../services/api/adapters/transportAdapter";
 
 export type CityDefinition = {
   id: string;
   name: string;
-  region: string;
   networkLabel: string;
-  transportProvider: string;
-  provider: string;
-  realtimeProvider: RealtimeProviderId;
-  realtimeConfig: CityRealtimeConfig;
   adapter: TransportAdapter;
 };
 
 export const CITY_STORAGE_KEY = "tuutuut::selected-city-id";
 
-const lyonRealtimeConfig = {
-  provider: "bus-tracker",
-  networkId: 91,
-  normalizeLineReference: normalizeTclRealtimeLineReference
-} satisfies CityRealtimeConfig;
-
-const clermontFerrandRealtimeConfig = {
-  provider: "bus-tracker",
-  networkId: 101,
-  normalizeLineReference: normalizeT2cRealtimeLineReference
-} satisfies CityRealtimeConfig;
-
-const bordeauxRealtimeConfig = {
-  provider: "bus-tracker",
-  providerCityId: "bordeaux",
-  networkId: 4,
-  normalizeLineReference: normalizeTbmRealtimeLineReference
-} satisfies CityRealtimeConfig;
-
 export const availableCities: CityDefinition[] = [
   {
     id: "lyon",
     name: "Lyon",
-    region: "Auvergne-Rhone-Alpes",
     networkLabel: "TCL",
-    transportProvider: "TCL",
-    provider: "TCL",
-    realtimeProvider: lyonRealtimeConfig.provider,
-    realtimeConfig: lyonRealtimeConfig,
-    adapter: createTclAdapter(lyonRealtimeConfig)
+    adapter: createTransportAdapter({
+      catalogUrl: new URL("../tclBusCatalog.json", import.meta.url).href,
+      catalogLabel: "local TCL catalog",
+      networkId: 91,
+      normalizeLineReference: normalizeTclRealtimeLineReference,
+      source: {
+        mode: "tcl",
+        label: "GPS temps réel via Bus Tracker",
+        detail: "Topologie GTFS locale + positions véhicules réelles via l'API publique Bus Tracker.",
+        realtime: true
+      }
+    })
   },
   {
     id: "clermont-ferrand",
     name: "Clermont-Ferrand",
-    region: "Auvergne-Rhone-Alpes",
     networkLabel: "T2C",
-    transportProvider: "T2C",
-    provider: "T2C",
-    realtimeProvider: clermontFerrandRealtimeConfig.provider,
-    realtimeConfig: clermontFerrandRealtimeConfig,
-    adapter: createT2cAdapter(clermontFerrandRealtimeConfig)
+    adapter: createTransportAdapter({
+      catalogUrl: new URL("../t2cBusCatalog.json", import.meta.url).href,
+      catalogLabel: "local T2C catalog",
+      networkId: 101,
+      normalizeLineReference: normalizeT2cRealtimeLineReference,
+      source: {
+        mode: "t2c",
+        label: "GPS temps réel via Bus Tracker",
+        detail: "Topologie GTFS locale + positions véhicules réelles via Bus Tracker. Repli théorique si nécessaire.",
+        realtime: true
+      }
+    })
   },
   {
     id: "bordeaux",
     name: "Bordeaux",
-    region: "Nouvelle-Aquitaine",
     networkLabel: "TBM",
-    transportProvider: "TBM",
-    provider: "TBM",
-    realtimeProvider: bordeauxRealtimeConfig.provider,
-    realtimeConfig: bordeauxRealtimeConfig,
-    adapter: createTbmAdapter(bordeauxRealtimeConfig)
+    adapter: createTransportAdapter({
+      catalogUrl: new URL("../tbmBusCatalog.json", import.meta.url).href,
+      catalogLabel: "local TBM catalog",
+      networkId: 4,
+      normalizeLineReference: normalizeTbmRealtimeLineReference,
+      source: {
+        mode: "tbm",
+        label: "Lignes TBM via Bus Tracker",
+        detail: "Topologie GTFS locale TBM + positions véhicules réelles via Bus Tracker. Repli théorique si nécessaire.",
+        realtime: true
+      }
+    })
   }
 ];
 

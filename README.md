@@ -41,12 +41,12 @@ Theoretical schedules are used as fallback waiting times when `bus-tracker` data
 Catalog generation scripts live in `scripts/`:
 
 ```bash
-python3 scripts/build_tcl_bus_catalog.py
-python3 scripts/build_t2c_bus_catalog.py
-python3 scripts/build_tbm_bus_catalog.py
+python3 scripts/build_bus_catalog.py tcl
+python3 scripts/build_bus_catalog.py t2c
+python3 scripts/build_bus_catalog.py tbm
 ```
 
-Each script reads its GTFS zip from `/tmp` by default, or from the matching environment variable:
+The script reads its GTFS zip from `/tmp` by default, or from the matching environment variable:
 
 - `TCL_GTFS_ZIP`
 - `T2C_GTFS_ZIP`

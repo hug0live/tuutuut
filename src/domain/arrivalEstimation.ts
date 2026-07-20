@@ -83,16 +83,6 @@ function estimateVehicleArrivalSeconds(vehicle: VehiclePosition, lineStops: Line
   return null;
 }
 
-export function estimateNextArrival(
-  lineStops: LineStop[],
-  vehicles: VehiclePosition[],
-  nowMs = Date.now()
-): EstimatedArrival | null {
-  const arrivals = estimateArrivals(lineStops, vehicles, nowMs);
-
-  return arrivals[0] ?? null;
-}
-
 export function estimateArrivals(
   lineStops: LineStop[],
   vehicles: VehiclePosition[],

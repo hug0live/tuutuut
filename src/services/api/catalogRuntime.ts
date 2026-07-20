@@ -268,6 +268,10 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string) {
           logicalStopMemberIdsById,
           theoreticalTimetables: catalog.theoreticalTimetables ?? null
         };
+      })
+      .catch((error: unknown) => {
+        catalogPromise = null;
+        throw error;
       });
 
     return catalogPromise;
