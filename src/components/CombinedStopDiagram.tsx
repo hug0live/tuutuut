@@ -610,32 +610,11 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     [selection.lines]
   );
 
-  const fallbackBadge = useMemo(() => {
-    if (lineBadges.length === 0) {
-      return null;
-    }
-
-    if (lineBadges.length === 1) {
-      return {
-        label: lineBadges[0]?.shortName ?? "",
-        color: lineBadges[0]?.color ?? "#0b7a75",
-        textColor: lineBadges[0]?.textColor ?? "#ffffff"
-      };
-    }
-
-    const firstBadge = lineBadges[0];
-
-    if (!firstBadge) {
-      return null;
-    }
-
-    return {
-      label: `${firstBadge.shortName} +${lineBadges.length - 1}`,
-      color: firstBadge.color,
-      textColor: firstBadge.textColor
-    };
-  }, [lineBadges]);
-  const mobileHeaderBadge = useMemo(() => fallbackBadge, [fallbackBadge]);
+  const fallbackBadge = lineBadges.length ? {
+    label: lineBadges.map((badge) => badge.shortName).join(" · "),
+    color: lineBadges[0]!.color,
+    textColor: lineBadges[0]!.textColor
+  } : null;
 
   const positionedVehicles = useMemo(() => {
     const vehicleStyleById = new Map<string, CombinedVehicleStyle>();
@@ -872,17 +851,17 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     <section className="line-diagram-layout">
       <article className="card mobile-arrivals-card">
         <div className="mobile-arrivals-card__header">
-          {mobileHeaderBadge ? (
-            <span
-              className="mobile-arrivals-card__badge"
-              style={{
-                background: mobileHeaderBadge.color,
-                color: mobileHeaderBadge.textColor
-              }}
-            >
-              {mobileHeaderBadge.label}
-            </span>
-          ) : null}
+          <div className="mobile-arrivals-card__badges">
+            {lineBadges.map((badge) => (
+              <span
+                key={badge.key}
+                className="mobile-arrivals-card__badge"
+                style={{ background: badge.color, color: badge.textColor }}
+              >
+                {badge.shortName}
+              </span>
+            ))}
+          </div>
           <p className="mobile-arrivals-card__stop-name">{selection.stop.name}</p>
           <p className="direction-caption">Vers {selection.directionName}</p>
           <p className="update-caption">Mise à jour {formatTime(state.updatedAt)}</p>
@@ -900,17 +879,13 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           >
             <div className="mobile-arrivals-card__item-header">
               <span className="mobile-arrivals-card__label">Prochain bus</span>
-              {isNextArrivalRealtime ? (
-                <span className="mobile-arrivals-card__source" aria-label="Horaire temps réel" title="Horaire temps réel">
-                  <span className="next-arrival-card__realtime-icon" aria-hidden="true">
-                    <span className="next-arrival-card__realtime-dot" />
-                    <span className="next-arrival-card__realtime-wave next-arrival-card__realtime-wave--inner" />
-                    <span className="next-arrival-card__realtime-wave next-arrival-card__realtime-wave--outer" />
-                  </span>
-                </span>
-              ) : null}
             </div>
-            {nextArrival ? <span className="arrival-line-label">Ligne {nextArrival.lineShortName} · {isNextArrivalRealtime ? "Temps réel" : "Théorique"}</span> : null}
+            {nextArrival?.sourceType ? (
+              <span className={`next-arrival-card__source${isNextArrivalRealtime ? " next-arrival-card__source--realtime" : ""}`}>
+                {isNextArrivalRealtime ? "Temps réel" : "Théorique"}
+              </span>
+            ) : null}
+            {nextArrival ? <span className="arrival-line-label">Ligne {nextArrival.lineShortName}</span> : null}
             <strong className="mobile-arrivals-card__value">{formatArrivalValue(nextArrival, state.loading, state.error)}</strong>
             <p className="mobile-arrivals-card__caption">
               {formatArrivalCaption(
@@ -931,17 +906,13 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           >
             <div className="mobile-arrivals-card__item-header">
               <span className="mobile-arrivals-card__label">Bus suivant</span>
-              {isFollowingArrivalRealtime ? (
-                <span className="mobile-arrivals-card__source" aria-label="Horaire temps réel" title="Horaire temps réel">
-                  <span className="next-arrival-card__realtime-icon" aria-hidden="true">
-                    <span className="next-arrival-card__realtime-dot" />
-                    <span className="next-arrival-card__realtime-wave next-arrival-card__realtime-wave--inner" />
-                    <span className="next-arrival-card__realtime-wave next-arrival-card__realtime-wave--outer" />
-                  </span>
-                </span>
-              ) : null}
             </div>
-            {followingArrival ? <span className="arrival-line-label">Ligne {followingArrival.lineShortName} · {isFollowingArrivalRealtime ? "Temps réel" : "Théorique"}</span> : null}
+            {followingArrival?.sourceType ? (
+              <span className={`next-arrival-card__source${isFollowingArrivalRealtime ? " next-arrival-card__source--realtime" : ""}`}>
+                {isFollowingArrivalRealtime ? "Temps réel" : "Théorique"}
+              </span>
+            ) : null}
+            {followingArrival ? <span className="arrival-line-label">Ligne {followingArrival.lineShortName}</span> : null}
             <strong className="mobile-arrivals-card__value">
               {formatArrivalValue(followingArrival, state.loading, state.error)}
             </strong>

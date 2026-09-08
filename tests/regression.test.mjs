@@ -194,3 +194,18 @@ test("arrival cards expose readable sources and keep countdowns out of live anno
   assert.match(render("REALTIME"), />2 min</);
   assert.doesNotMatch(render("REALTIME"), /aria-live/);
 });
+
+test("line selector displays every selected number and preserves empty/disabled prompts", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { LineMultiSelectDropdown } = await loadSource("src/components/LineMultiSelectDropdown.tsx");
+  const lines = ["C3", "7", "12", "25", "88"].map((shortName) => ({ id: shortName, shortName }));
+  const render = (selectedLineIds, disabled = false) => renderToStaticMarkup(createElement(LineMultiSelectDropdown, {
+    lines, selectedLineIds, disabled, directionName: null,
+    onToggleLine() {}, onSelectAll() {}, onClearSelection() {}
+  }));
+  assert.match(render(lines.map((line) => line.id)), />C3 · 7 · 12 · 25 · 88</);
+  assert.match(render(["7", "88"]), />7 · 88</);
+  assert.match(render([]), />Choisir des lignes</);
+  assert.match(render([], true), />Choisir une direction</);
+});

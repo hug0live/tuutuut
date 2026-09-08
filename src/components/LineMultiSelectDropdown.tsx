@@ -11,16 +11,16 @@ type LineMultiSelectDropdownProps = {
   onClearSelection: () => void;
 };
 
-function getButtonLabel(selectedCount: number, directionName: string | null, disabled: boolean): string {
+function getButtonLabel(selectedNames: string[], directionName: string | null, disabled: boolean): string {
   if (disabled) {
     return "Choisir une direction";
   }
 
-  if (selectedCount === 0) {
+  if (selectedNames.length === 0) {
     return directionName ? `Choisir pour ${directionName}` : "Choisir des lignes";
   }
 
-  return `${selectedCount} ligne${selectedCount > 1 ? "s" : ""}`;
+  return selectedNames.join(" · ");
 }
 
 export function LineMultiSelectDropdown({
@@ -32,6 +32,7 @@ export function LineMultiSelectDropdown({
   onSelectAll,
   onClearSelection
 }: LineMultiSelectDropdownProps): JSX.Element {
+  const selectedNames = lines.filter((line) => selectedLineIds.includes(line.id)).map((line) => line.shortName);
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -66,7 +67,7 @@ export function LineMultiSelectDropdown({
       <button
         ref={triggerRef}
         aria-controls={panelId}
-        aria-label={`Lignes : ${getButtonLabel(selectedLineIds.length, directionName, disabled)}`}
+        aria-label={`Lignes : ${getButtonLabel(selectedNames, directionName, disabled)}`}
         type="button"
         className="nav-multiselect__trigger"
         onClick={() => {
@@ -77,7 +78,7 @@ export function LineMultiSelectDropdown({
         aria-expanded={isOpen}
         disabled={disabled}
       >
-        <span>{getButtonLabel(selectedLineIds.length, directionName, disabled)}</span>
+        <span>{getButtonLabel(selectedNames, directionName, disabled)}</span>
         <span className="nav-multiselect__caret">{isOpen ? "▲" : "▼"}</span>
       </button>
 

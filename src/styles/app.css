@@ -895,6 +895,12 @@ button {
   gap: 10px;
 }
 
+.mobile-arrivals-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .mobile-arrivals-card__badge {
   min-width: 66px;
   min-height: 42px;
@@ -1152,7 +1158,6 @@ button {
   .mobile-arrivals-card__item { padding: 12px; }
   .mobile-arrivals-card__caption { font-size: 0.82rem; }
   .mobile-arrivals-card__item-header { gap: 4px; }
-  .mobile-arrivals-card__source { display: none; }
 
   .line-diagram__header {
     flex-direction: column;
@@ -1249,7 +1254,10 @@ button:disabled { cursor: not-allowed; }
 .dashboard-heading button { flex-shrink: 0; min-height: 44px; }
 .city-selection-prompt { margin-top: clamp(12px, 5vh, 64px); }
 .city-selection-prompt__button:hover { border-color: var(--accent); background: var(--accent-soft); }
-.next-arrival-card__source { font-size: 0.7rem; min-width: 0; min-height: 24px; padding: 3px 8px; border-radius: 6px; background: var(--accent-soft); }
+.next-arrival-card__source { font-size: 0.7rem; min-width: 0; min-height: 24px; padding: 3px 8px; border-radius: 6px; background: #edf0f2; }
+.next-arrival-card__source--realtime { color: #fff; background: #08665a; }
+.next-arrival-card__source--realtime::before { content: ""; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; }
+.mobile-arrivals-card__item > .next-arrival-card__source { margin-bottom: 8px; }
 .error-state { flex-direction: column; gap: 4px; }
 @media (max-width: 760px) {
   .dashboard-heading { align-items: stretch; flex-direction: column; gap: 14px; }
