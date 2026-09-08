@@ -31,6 +31,29 @@ function getClusterSlot(index: number): ClusterSlot {
   return CLUSTER_SLOTS[index] ?? CLUSTER_SLOTS[CLUSTER_SLOTS.length - 1] ?? { dx: 0, dy: 0 };
 }
 
+export function isVehicleFresh(vehicle: VehiclePosition, nowMs: number): boolean {
+  const age = nowMs - Date.parse(vehicle.timestamp);
+  return Number.isFinite(age) && age >= -120_000 && age < 300_000;
+}
+
+export function isVehicleVisible(
+  vehicle: VehiclePosition,
+  displayedStopIds: Set<string>,
+  terminalStopId: string | null,
+  nowMs: number
+): boolean {
+  if (!isVehicleFresh(vehicle, nowMs)) return false;
+  if (vehicle.stopIdPrevious === terminalStopId) {
+    return vehicle.status === "STOPPED" &&
+      (vehicle.progressBetweenStops ?? 0) <= 0.04 &&
+      nowMs - Date.parse(vehicle.timestamp) < 6_000;
+  }
+  return Boolean(
+    (vehicle.stopIdPrevious && displayedStopIds.has(vehicle.stopIdPrevious)) ||
+    (vehicle.stopIdNext && displayedStopIds.has(vehicle.stopIdNext))
+  );
+}
+
 export function getVehiclePositionX(vehicle: VehiclePosition, projection: LineProjection): number | null {
   const previousStop = getProjectedStopById(projection.projectedStops, vehicle.stopIdPrevious);
   const nextStop = getProjectedStopById(projection.projectedStops, vehicle.stopIdNext);
@@ -56,7 +79,7 @@ export function positionVehicles(vehicles: VehiclePosition[], projection: LinePr
     .map((vehicle) => {
       const x = getVehiclePositionX(vehicle, projection);
 
-      if (x === null) {
+      if (x === null || !Number.isFinite(x)) {
         return null;
       }
 

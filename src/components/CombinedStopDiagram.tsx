@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { estimateArrivals, type EstimatedArrival } from "../domain/arrivalEstimation";
 import { projectLineStops } from "../domain/lineProjection";
 import { normalizeSlugText } from "../domain/text";
-import { positionVehicles } from "../domain/vehiclePositioning";
+import { isVehicleVisible, positionVehicles } from "../domain/vehiclePositioning";
 import type { LineStop, RealtimePassage, VehiclePosition, WatchSelection } from "../domain/types";
 import { usePolling } from "../hooks/usePolling";
 import { useAppStore } from "../store/useAppStore";
@@ -56,7 +56,6 @@ const initialState: CombinedStopDiagramState = {
   error: null,
   updatedAt: null
 };
-const TERMINAL_STOPPED_VISIBILITY_MS = 6_000;
 const THEORETICAL_OVERLAP_WINDOW_SECONDS = 90;
 const DESKTOP_STOP_LABEL_MIN_GAP = 86;
 const MOBILE_STOP_LABEL_MIN_GAP = 150;
@@ -340,25 +339,6 @@ function trimCanonicalStopsAtTerminal(lineStops: LineStop[], terminalCanonicalKe
   return lineStops.slice(0, terminalIndex + 1);
 }
 
-function isRecentlyStoppedAtTerminal(
-  vehicle: VehiclePosition,
-  mappedPreviousStopId: string | undefined,
-  terminalCanonicalKey: string | null,
-  nowMs: number
-): boolean {
-  if (mappedPreviousStopId !== terminalCanonicalKey || vehicle.status !== "STOPPED") {
-    return false;
-  }
-
-  const vehicleTimestampMs = Date.parse(vehicle.timestamp);
-
-  if (!Number.isFinite(vehicleTimestampMs)) {
-    return true;
-  }
-
-  return nowMs - vehicleTimestampMs <= TERMINAL_STOPPED_VISIBILITY_MS;
-}
-
 function getLatestUpdatedAt(timestamps: Array<string | null | undefined>): string | null {
   const normalizedTimestamps = timestamps.filter((timestamp): timestamp is string => Boolean(timestamp));
 
@@ -372,7 +352,7 @@ function getLatestUpdatedAt(timestamps: Array<string | null | undefined>): strin
 function toEstimatedArrival(passage: RealtimePassage, nowMs: number): EstimatedArrival | null {
   const expectedAtMs = Date.parse(passage.expectedAt);
 
-  if (!Number.isFinite(expectedAtMs)) {
+  if (!Number.isFinite(expectedAtMs) || expectedAtMs < nowMs - 30_000) {
     return null;
   }
 
@@ -448,7 +428,7 @@ function formatArrivalValue(arrival: EstimatedArrival | null, loading: boolean, 
   }
 
   if (arrival.secondsAway <= 20 || arrival.status === "DUE") {
-    return "Maint.";
+    return "À l’approche";
   }
 
   if (arrival.secondsAway < 60) {
@@ -491,7 +471,8 @@ function formatArrivalCaption(
 export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JSX.Element {
   const { transportAdapter } = useAppStore();
   const [state, setState] = useState<CombinedStopDiagramState>(initialState);
-  const [expiredTerminalVehicleIds, setExpiredTerminalVehicleIds] = useState<Set<string>>(() => new Set());
+  const [nowMs, setNowMs] = useState(Date.now);
+  const generation = useRef(0);
   const hasFetchedOnce = useRef(false);
 
   const fetchSelection = useCallback(async () => {
@@ -508,6 +489,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
       }));
     }
 
+    const requestGeneration = generation.current;
     const settledResults = await Promise.allSettled(
       selection.lines.map(async (selectionLine) => {
         const lineStops = await transportAdapter.getLineStops(
@@ -555,7 +537,8 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           lineId: selectionLine.line.id,
           directionId: selectionLine.direction.id,
           directionName: selectionLine.direction.name,
-          anchorStopId: selection.stop.id
+          anchorStopId: selection.stop.id,
+          vehicles: successfulLines.find((loaded) => loaded.line.id === selectionLine.line.id && loaded.direction.id === selectionLine.direction.id)?.vehicles ?? []
         }))
       );
     } catch {
@@ -566,9 +549,14 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     const lineLevelErrorMessage =
       successfulLines.find((selectionLine) => selectionLine.errorMessage)?.errorMessage ?? null;
 
+    if (requestGeneration !== generation.current) return;
     hasFetchedOnce.current = true;
-    setState({
-      lines: successfulLines.map(({ errorMessage, ...selectionLine }) => selectionLine),
+    setState((previousState) => ({
+      lines: successfulLines.map(({ errorMessage, ...selectionLine }) => {
+        const previous = previousState.lines.find((line) =>
+          line.line.id === selectionLine.line.id && line.direction.id === selectionLine.direction.id);
+        return errorMessage && previous ? { ...selectionLine, vehicles: previous.vehicles, updatedAt: previous.updatedAt } : selectionLine;
+      }),
       passages,
       loading: false,
       error:
@@ -579,13 +567,21 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
             : "Temps réel indisponible."
           : null),
       updatedAt: getLatestUpdatedAt(successfulLines.map((selectionLine) => selectionLine.updatedAt))
-    });
+    }));
   }, [selection, transportAdapter]);
 
   useEffect(() => {
     hasFetchedOnce.current = false;
     setState(initialState);
-  }, [selection]);
+    return () => { generation.current += 1; };
+  }, [selection, transportAdapter]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "hidden") setNowMs(Date.now());
+    }, 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   usePolling(fetchSelection, 10_000, {
     enabled: selection.lines.length > 0,
@@ -602,83 +598,6 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     [canonical.lineStops, terminalCanonicalKey]
   );
   const projection = useMemo(() => projectLineStops(displayedCanonicalStops), [displayedCanonicalStops]);
-
-  useEffect(() => {
-    const activeVehicleIds = new Set<string>();
-    const timeoutIds: number[] = [];
-
-    state.lines.forEach((selectionLine) => {
-      selectionLine.vehicles.forEach((vehicle) => {
-        const renderVehicleId = `${selectionLine.line.id}:${vehicle.vehicleId}`;
-        const mappedPreviousStopId = vehicle.stopIdPrevious
-          ? canonical.stopIdToCanonicalKey.get(vehicle.stopIdPrevious) ?? vehicle.stopIdPrevious
-          : undefined;
-
-        if (mappedPreviousStopId !== terminalCanonicalKey || vehicle.status !== "STOPPED") {
-          return;
-        }
-
-        activeVehicleIds.add(renderVehicleId);
-
-        const vehicleTimestampMs = Date.parse(vehicle.timestamp);
-
-        if (!Number.isFinite(vehicleTimestampMs)) {
-          return;
-        }
-
-        const remainingMs = TERMINAL_STOPPED_VISIBILITY_MS - (Date.now() - vehicleTimestampMs);
-
-        if (remainingMs <= 0) {
-          setExpiredTerminalVehicleIds((currentIds) => {
-            if (currentIds.has(renderVehicleId)) {
-              return currentIds;
-            }
-
-            const nextIds = new Set(currentIds);
-            nextIds.add(renderVehicleId);
-            return nextIds;
-          });
-          return;
-        }
-
-        const timeoutId = window.setTimeout(() => {
-          setExpiredTerminalVehicleIds((currentIds) => {
-            if (currentIds.has(renderVehicleId)) {
-              return currentIds;
-            }
-
-            const nextIds = new Set(currentIds);
-            nextIds.add(renderVehicleId);
-            return nextIds;
-          });
-        }, remainingMs);
-
-        timeoutIds.push(timeoutId);
-      });
-    });
-
-    setExpiredTerminalVehicleIds((currentIds) => {
-      const nextIds = new Set(
-        [...currentIds].filter((vehicleId) => {
-          if (!activeVehicleIds.has(vehicleId)) {
-            return false;
-          }
-
-          return true;
-        })
-      );
-
-      return nextIds.size === currentIds.size && [...nextIds].every((vehicleId) => currentIds.has(vehicleId))
-        ? currentIds
-        : nextIds;
-    });
-
-    return () => {
-      timeoutIds.forEach((timeoutId) => {
-        window.clearTimeout(timeoutId);
-      });
-    };
-  }, [canonical.stopIdToCanonicalKey, state.lines, terminalCanonicalKey]);
 
   const lineBadges = useMemo(
     () =>
@@ -739,29 +658,14 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           ? canonical.stopIdToCanonicalKey.get(vehicle.stopIdNext) ?? vehicle.stopIdNext
           : undefined;
 
-        const isApproachingDisplayedStop = Boolean(mappedNextStopId && displayedStopIds.has(mappedNextStopId));
-        const isStoppedAtTerminal =
-          isRecentlyStoppedAtTerminal(vehicle, mappedPreviousStopId, terminalCanonicalKey, Date.now()) &&
-          !expiredTerminalVehicleIds.has(renderVehicleId);
-        const isWithinDisplayedSegment = Boolean(
-          (mappedPreviousStopId && displayedStopIds.has(mappedPreviousStopId)) ||
-            (mappedNextStopId && displayedStopIds.has(mappedNextStopId))
-        );
-
-        if (!isStoppedAtTerminal && !isApproachingDisplayedStop && !isWithinDisplayedSegment) {
-          return null;
-        }
-
-        if (mappedPreviousStopId === terminalCanonicalKey && mappedNextStopId === undefined && vehicle.status !== "STOPPED") {
-          return null;
-        }
-
-        return {
+        const mappedVehicle = {
           ...vehicle,
-          vehicleId: renderVehicleId,
           ...(mappedPreviousStopId ? { stopIdPrevious: mappedPreviousStopId } : {}),
           ...(mappedNextStopId ? { stopIdNext: mappedNextStopId } : {})
         };
+        if (!isVehicleVisible(mappedVehicle, displayedStopIds, terminalCanonicalKey, nowMs)) return null;
+
+        return { ...mappedVehicle, vehicleId: renderVehicleId };
       }).filter((vehicle): vehicle is VehiclePosition => vehicle !== null);
     });
 
@@ -770,7 +674,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
       lineColor: vehicleStyleById.get(vehicle.vehicleId)?.lineColor ?? "#0b7a75",
       textColor: vehicleStyleById.get(vehicle.vehicleId)?.textColor ?? "#ffffff"
     }));
-  }, [canonical.stopIdToCanonicalKey, displayedCanonicalStops, expiredTerminalVehicleIds, projection, state.lines, terminalCanonicalKey]);
+  }, [canonical.stopIdToCanonicalKey, displayedCanonicalStops, nowMs, projection, state.lines, terminalCanonicalKey]);
   const desktopStopLabelIds = useMemo(
     () => getVisibleStopLabelIds(projection.projectedStops, DESKTOP_STOP_LABEL_MIN_GAP, selection.stop.name),
     [projection.projectedStops, selection.stop.name]
@@ -781,7 +685,6 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
   );
 
   const arrivalCandidates = useMemo<CombinedNextArrival[]>(() => {
-    const nowMs = Date.now();
     const arrivalsFromPassages = dedupeRealtimeArrivals(
       filterOverlappingTheoreticalArrivals(
         state.passages
@@ -851,7 +754,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     });
 
     return dedupeRealtimeArrivals(combinedArrivals).sort((left, right) => left.secondsAway - right.secondsAway);
-  }, [selection.lines, state.lines, state.passages]);
+  }, [nowMs, selection.lines, state.lines, state.passages]);
   const nextArrival = arrivalCandidates[0] ?? null;
   const followingArrival = arrivalCandidates[1] ?? null;
   const isNextArrivalRealtime = nextArrival?.sourceType === "REALTIME";
@@ -897,6 +800,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
 
             <div>
               <h3>{selection.stop.name}</h3>
+              <p className="direction-caption">Vers {selection.directionName}</p>
             </div>
           </div>
 
@@ -910,7 +814,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
         ) : null}
 
         <div className="line-diagram__svg-frame">
-          <svg className="line-diagram__svg" viewBox={`0 0 ${projection.width} ${projection.height}`} role="img">
+          <svg className="line-diagram__svg" style={displayedCanonicalStops.length <= 4 ? { minWidth: "100%" } : undefined} viewBox={`0 0 ${projection.width} ${projection.height}`} role="img">
             <title>{`Schéma fusionné pour ${selection.stop.name} vers ${selection.directionName}`}</title>
             <desc>{`Plusieurs lignes TCL sont projetées sur un seul axe horizontal.`}</desc>
 
@@ -966,7 +870,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
 
   return (
     <section className="line-diagram-layout">
-      <article className="card mobile-arrivals-card" aria-live="polite">
+      <article className="card mobile-arrivals-card">
         <div className="mobile-arrivals-card__header">
           {mobileHeaderBadge ? (
             <span
@@ -980,7 +884,13 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
             </span>
           ) : null}
           <p className="mobile-arrivals-card__stop-name">{selection.stop.name}</p>
+          <p className="direction-caption">Vers {selection.directionName}</p>
+          <p className="update-caption">Mise à jour {formatTime(state.updatedAt)}</p>
         </div>
+
+        {state.error ? (
+          <div className="inline-warning">Temps réel partiellement indisponible, dernières positions connues affichées.</div>
+        ) : null}
 
         <div className="mobile-arrivals-card__grid">
           <section
@@ -1000,6 +910,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
                 </span>
               ) : null}
             </div>
+            {nextArrival ? <span className="arrival-line-label">Ligne {nextArrival.lineShortName} · {isNextArrivalRealtime ? "Temps réel" : "Théorique"}</span> : null}
             <strong className="mobile-arrivals-card__value">{formatArrivalValue(nextArrival, state.loading, state.error)}</strong>
             <p className="mobile-arrivals-card__caption">
               {formatArrivalCaption(
@@ -1030,6 +941,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
                 </span>
               ) : null}
             </div>
+            {followingArrival ? <span className="arrival-line-label">Ligne {followingArrival.lineShortName} · {isFollowingArrivalRealtime ? "Temps réel" : "Théorique"}</span> : null}
             <strong className="mobile-arrivals-card__value">
               {formatArrivalValue(followingArrival, state.loading, state.error)}
             </strong>
@@ -1048,8 +960,10 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
 
         {showMobileDiagram ? (
           <div className="mobile-arrivals-card__diagram">
+            <p className="update-caption">Position des bus{displayedCanonicalStops.length > 4 ? " · faites défiler le schéma →" : ""}</p>
+            {positionedVehicles.length === 0 ? <p className="update-caption">Aucun véhicule localisé sur ce trajet pour le moment.</p> : null}
             <div className="line-diagram__svg-frame">
-              <svg className="line-diagram__svg" viewBox={`0 0 ${projection.width} ${projection.height}`} role="img">
+              <svg className="line-diagram__svg" style={displayedCanonicalStops.length <= 4 ? { minWidth: "100%" } : undefined} viewBox={`0 0 ${projection.width} ${projection.height}`} role="img">
                 <title>{`Schéma fusionné pour ${selection.stop.name} vers ${selection.directionName}`}</title>
                 <desc>{`Plusieurs lignes TCL sont projetées sur un seul axe horizontal.`}</desc>
 

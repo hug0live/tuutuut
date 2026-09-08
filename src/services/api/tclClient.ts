@@ -12,6 +12,7 @@ export type RealtimePassageRequest = {
   directionId?: string;
   directionName?: string;
   anchorStopId?: string;
+  vehicles?: VehiclePosition[];
 };
 
 export interface TransportAdapter {

@@ -12,6 +12,7 @@ export function usePolling(
 ): void {
   const { enabled = true, immediate = true } = options;
   const savedCallback = useRef(callback);
+  const running = useRef(false);
 
   useEffect(() => {
     savedCallback.current = callback;
@@ -22,17 +23,34 @@ export function usePolling(
       return undefined;
     }
 
-    const runCallback = () => {
-      void savedCallback.current();
+    let disposed = false;
+    let timeoutId: number | undefined;
+    const runCallback = async () => {
+      window.clearTimeout(timeoutId);
+      if (disposed) return;
+      if (running.current || document.visibilityState === "hidden" || !navigator.onLine) {
+        timeoutId = window.setTimeout(runCallback, intervalMs);
+        return;
+      }
+      running.current = true;
+      try {
+        await savedCallback.current();
+      } catch (error) {
+        console.warn("Actualisation indisponible.", error);
+      } finally {
+        running.current = false;
+        if (!disposed) {
+          window.clearTimeout(timeoutId);
+          timeoutId = window.setTimeout(runCallback, intervalMs);
+        }
+      }
     };
 
     if (immediate) {
       runCallback();
+    } else {
+      timeoutId = window.setTimeout(runCallback, intervalMs);
     }
-
-    const intervalId = window.setInterval(() => {
-      runCallback();
-    }, intervalMs);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
@@ -46,7 +64,8 @@ export function usePolling(
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      window.clearInterval(intervalId);
+      disposed = true;
+      window.clearTimeout(timeoutId);
       window.removeEventListener("focus", runCallback);
       window.removeEventListener("online", runCallback);
       window.removeEventListener("pageshow", runCallback);

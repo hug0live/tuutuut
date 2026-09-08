@@ -1,3 +1,4 @@
+import { estimateArrivals } from "../../domain/arrivalEstimation";
 import type { LineStop, RealtimePassage, Stop, VehiclePosition, VehicleStatus } from "../../domain/types";
 import type {
   RealtimeProviderPassageRequest,
@@ -54,11 +55,13 @@ type VehicleDirectionSnapshot = {
   scalar: number;
   inferredDirection: "forward" | "backward" | "unknown";
   timestampMs: number;
+  status: VehicleStatus;
 };
 
 const busTrackerApiBaseUrl = normalizeBusTrackerApiBaseUrl(import.meta.env.VITE_BUS_TRACKER_PROXY_PATH);
 const networkCache = new Map<number, Promise<BusTrackerNetwork>>();
 const lineCache = new Map<string, Promise<BusTrackerLine | null>>();
+const vehicleCache = new Map<number, { expiresAt: number; pending: Promise<BusTrackerVehicle[]> }>();
 const vehicleDirectionSnapshots = new Map<string, VehicleDirectionSnapshot>();
 const maxVehicleAgeMs = 5 * 60 * 1000;
 const maxVehicleClockSkewMs = 2 * 60 * 1000;
@@ -88,7 +91,8 @@ function clamp(value: number, min: number, max: number): number {
 function getCoordinatePoint(stopById: Map<string, Stop>, stopId: string): CoordinatePoint | null {
   const stop = stopById.get(stopId);
 
-  if (!stop || stop.lat === undefined || stop.lon === undefined) {
+  if (!stop || stop.lat === undefined || stop.lon === undefined ||
+      !Number.isFinite(stop.lat) || !Number.isFinite(stop.lon)) {
     return null;
   }
 
@@ -118,6 +122,7 @@ function projectGpsToLine(
   const projectedLocation = toCartesian(location, referenceLat);
   let bestProjection:
     | {
+        scalar: number;
         distanceMeters: number;
         stopIdPrevious: string;
         stopIdNext: string;
@@ -161,6 +166,7 @@ function projectGpsToLine(
 
     if (!bestProjection || distanceMeters < bestProjection.distanceMeters) {
       bestProjection = {
+        scalar: index + progressBetweenStops,
         distanceMeters,
         stopIdPrevious: currentStop.stopId,
         stopIdNext: nextStop.stopId,
@@ -177,7 +183,7 @@ function projectGpsToLine(
     stopIdPrevious: bestProjection.stopIdPrevious,
     stopIdNext: bestProjection.stopIdNext,
     progressBetweenStops: bestProjection.progressBetweenStops,
-    scalar: lineStops.findIndex((stop) => stop.stopId === bestProjection.stopIdPrevious) + bestProjection.progressBetweenStops
+    scalar: bestProjection.scalar
   };
 }
 
@@ -192,6 +198,10 @@ function pruneVehicleDirectionSnapshots(nowMs: number): void {
 function estimateVehicleDirection(snapshotKey: string, scalar: number, timestamp: string): VehicleDirectionEstimate {
   const nowMs = Number.isFinite(Date.parse(timestamp)) ? Date.parse(timestamp) : Date.now();
   const previousSnapshot = vehicleDirectionSnapshots.get(snapshotKey);
+
+  if (previousSnapshot && nowMs <= previousSnapshot.timestampMs) {
+    return previousSnapshot;
+  }
   let inferredDirection: VehicleDirectionSnapshot["inferredDirection"] = previousSnapshot?.inferredDirection ?? "unknown";
   let status: VehicleStatus = previousSnapshot ? "STOPPED" : "UNKNOWN";
 
@@ -209,9 +219,9 @@ function estimateVehicleDirection(snapshotKey: string, scalar: number, timestamp
   vehicleDirectionSnapshots.set(snapshotKey, {
     scalar,
     inferredDirection,
-    timestampMs: nowMs
+    timestampMs: nowMs,
+    status
   });
-  pruneVehicleDirectionSnapshots(nowMs);
 
   return {
     inferredDirection,
@@ -222,6 +232,7 @@ function estimateVehicleDirection(snapshotKey: string, scalar: number, timestamp
 async function fetchBusTrackerJson<T>(path: string): Promise<T> {
   const response = await fetch(`${busTrackerApiBaseUrl}/${path}`, {
     cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
     headers: {
       Accept: "application/json"
     }
@@ -241,7 +252,10 @@ function loadBusTrackerNetwork(networkId: number): Promise<BusTrackerNetwork> {
     return cachedValue;
   }
 
-  const pendingValue = fetchBusTrackerJson<BusTrackerNetwork>(`networks/${networkId}?withDetails=true`);
+  const pendingValue = fetchBusTrackerJson<BusTrackerNetwork>(`networks/${networkId}?withDetails=true`).catch((error) => {
+    networkCache.delete(networkId);
+    throw error;
+  });
   networkCache.set(networkId, pendingValue);
   return pendingValue;
 }
@@ -277,19 +291,23 @@ async function resolveBusTrackerLine(request: RealtimeProviderRequest): Promise<
   const normalizeLineReference = request.normalizeLineReference ?? normalizeIdentifier;
   const pendingValue = loadBusTrackerNetwork(request.networkId).then((network) => {
     const matchedLine = network.lines?.find((candidateLine) =>
-      busTrackerLineMatchesCatalogLine(candidateLine, request.line, normalizeLineReference)
+      !candidateLine.archivedAt && busTrackerLineMatchesCatalogLine(candidateLine, request.line, normalizeLineReference)
     );
     return matchedLine ?? null;
+  }).catch((error) => {
+    lineCache.delete(cacheKey);
+    throw error;
   });
 
   lineCache.set(cacheKey, pendingValue);
   return pendingValue;
 }
 
-function buildVehicleFromBusTrackerVehicle(vehicle: BusTrackerVehicle, request: RealtimeProviderRequest): VehiclePosition | null {
+function buildVehicleFromBusTrackerVehicle(vehicle: BusTrackerVehicle, request: RealtimeProviderRequest, routeKey: string): VehiclePosition | null {
   const position = vehicle.activity?.position;
 
-  if (!position) {
+  if (!position || !Number.isFinite(position.latitude) || !Number.isFinite(position.longitude) ||
+      Math.abs(position.latitude) > 90 || Math.abs(position.longitude) > 180) {
     return null;
   }
 
@@ -319,7 +337,9 @@ function buildVehicleFromBusTrackerVehicle(vehicle: BusTrackerVehicle, request: 
     return null;
   }
 
-  const estimate = estimateVehicleDirection(`${request.networkId}:${request.line.id}:${vehicle.id}`, projectedSegment.scalar, timestamp);
+  const snapshotKey = `${routeKey}:${vehicle.id}`;
+  if (timestampMs < (vehicleDirectionSnapshots.get(snapshotKey)?.timestampMs ?? 0)) return null;
+  const estimate = estimateVehicleDirection(snapshotKey, projectedSegment.scalar, timestamp);
 
   if (estimate.inferredDirection === "backward") {
     return null;
@@ -345,100 +365,54 @@ function buildRealtimePassageFromVehicle(
   targetStopIds: Set<string>,
   nowMs: number
 ): RealtimePassage | null {
-  const relevantStopIds = lineStops.map((stop) => stop.stopId);
-  const currentIndex = vehicle.stopIdPrevious ? relevantStopIds.indexOf(vehicle.stopIdPrevious) : -1;
-  const nextIndex = vehicle.stopIdNext ? relevantStopIds.indexOf(vehicle.stopIdNext) : -1;
-
-  if (vehicle.stopIdPrevious && targetStopIds.has(vehicle.stopIdPrevious) && vehicle.status === "STOPPED") {
-    return {
-      vehicleId: vehicle.vehicleId,
-      lineId: vehicle.lineId,
-      stopId: vehicle.stopIdPrevious,
-      expectedAt: new Date(nowMs).toISOString(),
-      minutesAway: 0,
-      status: "DUE",
-      sourceType: "REALTIME",
-      ...(vehicle.directionId ? { directionId: vehicle.directionId } : {})
-    };
-  }
-
-  if (currentIndex < 0 || nextIndex <= currentIndex) {
-    return null;
-  }
-
-  let estimatedSeconds = 0;
-
-  for (let index = currentIndex + 1; index <= nextIndex; index += 1) {
-    const traversedSegmentSeconds =
-      index === nextIndex && vehicle.progressBetweenStops !== undefined
-        ? Math.max(0, Math.round((1 - clamp(vehicle.progressBetweenStops, 0, 1)) * 45))
-        : 45;
-    estimatedSeconds += traversedSegmentSeconds;
-
-    const stopId = relevantStopIds[index];
-
-    if (!stopId || !targetStopIds.has(stopId)) {
-      continue;
-    }
-
-    return {
-      vehicleId: vehicle.vehicleId,
-      lineId: vehicle.lineId,
-      stopId,
-      expectedAt: new Date(nowMs + estimatedSeconds * 1000).toISOString(),
-      minutesAway: Math.max(0, Math.round(estimatedSeconds / 60)),
-      status: estimatedSeconds < 45 ? "DUE" : "APPROACHING",
-      sourceType: "REALTIME",
-      ...(vehicle.directionId ? { directionId: vehicle.directionId } : {})
-    };
-  }
-
-  for (let index = nextIndex + 1; index < relevantStopIds.length; index += 1) {
-    estimatedSeconds += 45;
-    const stopId = relevantStopIds[index];
-
-    if (!stopId || !targetStopIds.has(stopId)) {
-      continue;
-    }
-
-    return {
-      vehicleId: vehicle.vehicleId,
-      lineId: vehicle.lineId,
-      stopId,
-      expectedAt: new Date(nowMs + estimatedSeconds * 1000).toISOString(),
-      minutesAway: Math.max(0, Math.round(estimatedSeconds / 60)),
-      status: "SCHEDULED",
-      sourceType: "REALTIME",
-      ...(vehicle.directionId ? { directionId: vehicle.directionId } : {})
-    };
-  }
-
-  return null;
+  const previousIndex = lineStops.findIndex((stop) => stop.stopId === vehicle.stopIdPrevious);
+  const targetIndex = lineStops.findIndex((stop, index) => index >= Math.max(0, previousIndex) && targetStopIds.has(stop.stopId));
+  if (targetIndex < 0) return null;
+  const arrival = estimateArrivals(lineStops.slice(0, targetIndex + 1), [vehicle], nowMs)[0];
+  if (!arrival) return null;
+  return {
+    ...arrival,
+    stopId: lineStops[targetIndex]!.stopId,
+    ...(vehicle.directionId ? { directionId: vehicle.directionId } : {})
+  };
 }
 
 export const busTrackerProvider = {
   async getVehicles(request: RealtimeProviderRequest): Promise<VehiclePosition[]> {
-    try {
-      const busTrackerLine = await resolveBusTrackerLine(request);
+    const busTrackerLine = await resolveBusTrackerLine(request);
 
-      if (!busTrackerLine) {
-        return [];
-      }
-
-      const vehicles = await fetchBusTrackerJson<BusTrackerVehicle[]>(`lines/${busTrackerLine.id}/online-vehicles`);
-
-      return vehicles
-        .map((vehicle) => buildVehicleFromBusTrackerVehicle(vehicle, request))
-        .filter((vehicle): vehicle is VehiclePosition => vehicle !== null);
-    } catch (error) {
-      console.warn("Bus Tracker realtime vehicles are unavailable.", error);
-      return [];
+    if (!busTrackerLine) {
+      throw new Error(`Ligne ${request.line.shortName} introuvable dans Bus Tracker.`);
     }
+
+    let cached = vehicleCache.get(busTrackerLine.id);
+    if (!cached || cached.expiresAt <= Date.now()) {
+      const entry = {
+        expiresAt: Number.POSITIVE_INFINITY,
+        pending: fetchBusTrackerJson<BusTrackerVehicle[]>(`lines/${busTrackerLine.id}/online-vehicles`)
+          .then((vehicles) => {
+            if (!Array.isArray(vehicles)) throw new Error("Réponse Bus Tracker invalide.");
+            entry.expiresAt = Date.now() + 5_000;
+            return vehicles;
+          }).catch((error) => {
+            vehicleCache.delete(busTrackerLine.id);
+            throw error;
+          })
+      };
+      vehicleCache.set(busTrackerLine.id, entry);
+      cached = entry;
+    }
+    const vehicles = await cached.pending;
+    pruneVehicleDirectionSnapshots(Date.now());
+    const routeKey = `${request.networkId}:${request.line.id}:${request.directionId ?? ""}:${request.lineStops.map((stop) => stop.stopId).join(",")}`;
+    return vehicles
+      .filter((vehicle) => vehicle && Number.isFinite(vehicle.id))
+      .map((vehicle) => buildVehicleFromBusTrackerVehicle(vehicle, request, routeKey))
+      .filter((vehicle): vehicle is VehiclePosition => vehicle !== null);
   },
 
-  async getPassages(request: RealtimeProviderPassageRequest): Promise<RealtimePassage[]> {
+  async getPassages(request: RealtimeProviderPassageRequest, vehicles: VehiclePosition[]): Promise<RealtimePassage[]> {
     const nowMs = request.nowMs ?? Date.now();
-    const vehicles = await this.getVehicles(request);
 
     return vehicles
       .map((vehicle) => buildRealtimePassageFromVehicle(vehicle, request.lineStops, request.targetStopIds, nowMs))

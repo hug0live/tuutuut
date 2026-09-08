@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { findLineDirection, getDirectionOptions } from "../domain/lineDirections";
 import type { Line, LineDirection, Stop, WatchSelection, WatchSelectionLine } from "../domain/types";
 import { Dashboard } from "../components/Dashboard";
@@ -183,7 +183,7 @@ function saveSelectedLineIds(cityId: string, selectedLineIds: string[]): void {
 }
 
 function getLinesCountLabel(lineCount: number): string {
-  return lineCount <= 0 ? "Aucune" : `${lineCount} ligne(s)`;
+  return lineCount <= 0 ? "Aucune" : `${lineCount} ligne${lineCount > 1 ? "s" : ""}`;
 }
 
 export function App(): JSX.Element {
@@ -195,21 +195,26 @@ export function App(): JSX.Element {
     setNonBlockingError,
     setSelectedCityId
   } = useAppStore();
-  const [watchSelections, setWatchSelections] = useState<WatchSelection[]>([]);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [watchSelections, setWatchSelections] = useState<WatchSelection[]>(() => loadWatchSelections(selectedCity?.id ?? null));
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [updateStatusMessage, setUpdateStatusMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [draftStop, setDraftStop] = useState<Stop | null>(null);
   const [draftDirectionKey, setDraftDirectionKey] = useState<string>("");
   const [draftLineIds, setDraftLineIds] = useState<string[]>([]);
-  const [selectedLineIdsByCity, setSelectedLineIdsByCity] = useState<string[]>([]);
+  const [selectedLineIdsByCity, setSelectedLineIdsByCity] = useState<string[]>(() => getStoredSelectedLineIds(selectedCity?.id ?? null));
   const deferredQuery = useDeferredValue(searchQuery);
   const selectedCityId = selectedCity?.id ?? null;
   const selectedCityLabel = selectedCity ? `${selectedCity.name} · ${selectedCity.networkLabel}` : "Aucune ville";
   const isCityReady = Boolean(selectedCityId);
   const { stops, loading: stopsLoading, error: stopsError } = useStopsSearch(isCityReady ? deferredQuery : "");
-  const { lines, error: linesError } = useLinesByStop(isCityReady ? (draftStop?.id ?? null) : null);
+  const { lines, loading: linesLoading, error: linesError } = useLinesByStop(isCityReady ? (draftStop?.id ?? null) : null);
   const lastUpdatedLabel = useMemo(() => formatLastUpdatedAt(appLastUpdatedAt), []);
+
+  useEffect(() => {
+    if (isMobileMenuOpen) searchRef.current?.focus();
+  }, [isMobileMenuOpen]);
 
   const directionOptions = useMemo(() => getDirectionOptions(lines), [lines]);
 
@@ -299,7 +304,7 @@ export function App(): JSX.Element {
   }, [selectedCityId, selectedLineIdsByCity]);
 
   useEffect(() => {
-    setIsMobileMenuOpen(false);
+    setIsMobileMenuOpen(watchSelections.length === 0);
   }, [watchSelections]);
 
   useEffect(() => {
@@ -466,9 +471,7 @@ export function App(): JSX.Element {
                 setIsMobileMenuOpen((currentValue) => !currentValue);
               }}
             >
-              <span />
-              <span />
-              <span />
+              {isMobileMenuOpen ? "Fermer" : "Mes arrêts"}
             </button>
           </div>
 
@@ -497,13 +500,9 @@ export function App(): JSX.Element {
                 </select>
               </label>
 
-              <div className="city-indicator" aria-live="polite">
-                <span className="city-indicator__label">Ville active</span>
-                <strong>{selectedCityLabel}</strong>
-              </div>
-
               <div className="app-navbar__search">
                 <StopSelector
+                  inputRef={searchRef}
                   query={searchQuery}
                   onQueryChange={setSearchQuery}
                   results={stops}
@@ -523,12 +522,13 @@ export function App(): JSX.Element {
                     <span className="nav-field__label">Direction</span>
                     <select
                       className="nav-select"
+                      disabled={linesLoading || directionOptions.length === 0}
                       value={draftDirectionKey}
                       onChange={(event) => {
                         handleDirectionChange(event.target.value);
                       }}
                     >
-                      <option value="">Choisir</option>
+                      <option value="">{linesLoading ? "Chargement…" : directionOptions.length === 0 ? "Aucune direction disponible" : "Choisir une direction"}</option>
                       {directionOptions.map((direction) => (
                         <option key={direction.key} value={direction.key}>
                           {direction.name}
@@ -563,7 +563,7 @@ export function App(): JSX.Element {
                           : "Choisissez une direction et au moins une ligne"
                     }
                   >
-                    OK
+                    {canUpdateExistingSelection ? "Mettre à jour" : "Suivre cet arrêt"}
                   </button>
                 </>
               ) : null}
@@ -585,26 +585,44 @@ export function App(): JSX.Element {
                     }}
                     aria-label={`Retirer ${selection.stop.name}`}
                   >
-                    x
+                    ×
                   </button>
                 </article>
               ))}
             </div>
 
-            {nonBlockingError ? (
+            {nonBlockingError && !stopsError ? (
               <ErrorState title="Information" message={nonBlockingError} compact />
             ) : null}
           </div>
         </nav>
       </header>
 
-      <main className="dashboard-panel">
+      <main className="dashboard-panel" id="departures">
+        {isCityReady ? (
+          <div className="dashboard-heading">
+            <div>
+              <span className="section-kicker">{selectedCityLabel}</span>
+              <h1>Vos prochains départs</h1>
+              <p>{watchSelections.length > 0 ? "Vos arrêts enregistrés, actualisés automatiquement." : "Un arrêt, une direction. Et votre prochain bus."}</p>
+            </div>
+            <button type="button" className="ghost-button" onClick={() => {
+              setIsMobileMenuOpen(true);
+              searchRef.current?.focus();
+            }}>
+              {watchSelections.length === 0 ? "Rechercher un arrêt" : "Gérer mes arrêts"}
+            </button>
+          </div>
+        ) : null}
+        {draftStop && watchSelections.length >= MAX_WATCH_SELECTIONS && !canUpdateExistingSelection ? (
+          <p className="inline-warning" role="status">Vous suivez déjà deux arrêts. Retirez-en un avec le bouton × pour en ajouter un autre.</p>
+        ) : null}
         {citySelectionRequired ? (
-          <section className="city-selection-prompt card" role="dialog" aria-modal="true" aria-labelledby="city-selection-title">
-            <span className="section-kicker">Configuration</span>
+          <section className="city-selection-prompt card" aria-labelledby="city-selection-title">
+            <span className="section-kicker">Bienvenue à bord</span>
             <h2 id="city-selection-title">Choisissez votre ville</h2>
             <p>
-              Sélectionnez le reseau a afficher. Votre choix sera memorise localement pour les prochaines visites.
+              Retrouvez les prochains bus de votre réseau. Votre ville sera mémorisée pour la prochaine visite.
             </p>
             <div className="city-selection-prompt__actions">
               {availableCities.map((city) => (
@@ -616,7 +634,7 @@ export function App(): JSX.Element {
                     handleCityChange(city.id);
                   }}
                 >
-                  <span>{city.name}</span>
+                  <strong>{city.name}</strong>
                   <small>{city.networkLabel}</small>
                 </button>
               ))}

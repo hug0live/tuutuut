@@ -15,13 +15,13 @@ export function Dashboard({ selections, selectedCityLabel, hasSelectedCity }: Da
   if (selections.length === 0) {
     return (
       <section className="card dashboard-empty">
-        <span className="section-kicker">Dashboard</span>
-        <h2>Validez un arrêt dans la barre de navigation</h2>
+        <span className="section-kicker">Votre trajet commence ici</span>
+        <h2>Quel bus attendez-vous ?</h2>
         <p>
-          Recherchez un arrêt, choisissez une direction, cochez une ou plusieurs lignes, puis
-          validez avec OK. Vous pouvez suivre jusqu&apos;à 2 arrêts.
+          Recherchez votre arrêt, choisissez votre direction et les lignes à suivre.
+          Vous pouvez enregistrer deux arrêts et les retrouver à chaque visite.
         </p>
-        <p className="dashboard-empty__city">Ville active : {selectedCityLabel}</p>
+        <p className="dashboard-empty__city">Réseau : {selectedCityLabel}</p>
       </section>
     );
   }

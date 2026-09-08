@@ -29,7 +29,7 @@ function formatEtaValue(arrival: EstimatedArrival | null, loading: boolean, erro
   }
 
   if (arrival.secondsAway <= 20 || arrival.status === "DUE") {
-    return "Maint.";
+    return "À l’approche";
   }
 
   if (arrival.secondsAway < 60) {
@@ -99,7 +99,6 @@ export function NextArrivalCard({
       className={`next-arrival-card${standalone ? " next-arrival-card--standalone card" : ""}${
         isTheoretical ? " next-arrival-card--theoretical" : ""
       }${isRealtime ? " next-arrival-card--realtime" : ""}`}
-      aria-live="polite"
     >
       <div className="next-arrival-card__topbar">
         <span className="next-arrival-card__eyebrow">{title}</span>
@@ -110,13 +109,7 @@ export function NextArrivalCard({
             aria-label={arrivalSourceLabel}
             title={arrivalSourceLabel}
           >
-            {isRealtime ? (
-              <span className="next-arrival-card__realtime-icon" aria-hidden="true">
-                <span className="next-arrival-card__realtime-dot" />
-                <span className="next-arrival-card__realtime-wave next-arrival-card__realtime-wave--inner" />
-                <span className="next-arrival-card__realtime-wave next-arrival-card__realtime-wave--outer" />
-              </span>
-            ) : null}
+            {arrivalSourceLabel}
           </span>
         ) : null}
       </div>

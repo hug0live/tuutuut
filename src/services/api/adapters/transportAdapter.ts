@@ -185,114 +185,10 @@ function lowerBound(values: number[], target: number): number {
 
 type RealtimePassageContext = {
   request: RealtimePassageRequest;
-  fullLineStops: LineStop[];
-  visibleVehicles: VehiclePosition[];
-  realtimePassages: RealtimePassage[];
 };
 
 function getScheduleKey(lineId: string, directionId: string | undefined, stopId: string): string {
   return `${lineId}|${directionId ?? "0"}|${stopId}`;
-}
-
-function computeMinimumScheduledTravelSeconds(
-  timetables: TheoreticalTimetables,
-  lineId: string,
-  directionId: string | undefined,
-  originStopId: string,
-  targetStopId: string,
-  serviceIndex: number
-): number | null {
-  if (originStopId === targetStopId) {
-    return 0;
-  }
-
-  const originSchedules = timetables.stopSchedules[getScheduleKey(lineId, directionId, originStopId)] ?? [];
-  const targetSchedules = timetables.stopSchedules[getScheduleKey(lineId, directionId, targetStopId)] ?? [];
-  const originDepartures = originSchedules.find(([candidateServiceIndex]) => candidateServiceIndex === serviceIndex)?.[1];
-  const targetDepartures = targetSchedules.find(([candidateServiceIndex]) => candidateServiceIndex === serviceIndex)?.[1];
-
-  if (!originDepartures || !targetDepartures || originDepartures.length === 0 || targetDepartures.length === 0) {
-    return null;
-  }
-
-  let originIndex = 0;
-  let minimumTravelSeconds: number | null = null;
-
-  for (const targetDeparture of targetDepartures) {
-    while (
-      originIndex + 1 < originDepartures.length &&
-      (originDepartures[originIndex + 1] ?? Number.POSITIVE_INFINITY) <= targetDeparture
-    ) {
-      originIndex += 1;
-    }
-
-    const originDeparture = originDepartures[originIndex];
-
-    if (originDeparture === undefined || originDeparture > targetDeparture) {
-      continue;
-    }
-
-    const travelSeconds = targetDeparture - originDeparture;
-
-    if (travelSeconds < 0) {
-      continue;
-    }
-
-    minimumTravelSeconds =
-      minimumTravelSeconds === null ? travelSeconds : Math.min(minimumTravelSeconds, travelSeconds);
-  }
-
-  return minimumTravelSeconds;
-}
-
-function isImpossibleTheoreticalPassage(
-  context: RealtimePassageContext,
-  timetables: TheoreticalTimetables,
-  physicalStopId: string,
-  serviceIndex: number,
-  secondsAway: number
-): boolean {
-  if (context.visibleVehicles.length > 0) {
-    return false;
-  }
-
-  const originStopId = context.fullLineStops[0]?.stopId;
-
-  if (!originStopId) {
-    return false;
-  }
-
-  const minimumTravelSeconds = computeMinimumScheduledTravelSeconds(
-    timetables,
-    context.request.lineId,
-    context.request.directionId,
-    originStopId,
-    physicalStopId,
-    serviceIndex
-  );
-
-  if (minimumTravelSeconds === null) {
-    return false;
-  }
-
-  // Keep a small margin because GTFS times and realtime visibility are not perfectly aligned.
-  return secondsAway + 60 < minimumTravelSeconds;
-}
-
-function getImminentVisiblePassageCount(
-  context: RealtimePassageContext,
-  physicalStopId: string,
-  minimumTravelSeconds: number,
-  nowMs: number
-): number {
-  return context.realtimePassages.filter((passage) => {
-    if (passage.stopId !== physicalStopId) {
-      return false;
-    }
-
-    const secondsAway = Math.max(0, Math.round((Date.parse(passage.expectedAt) - nowMs) / 1000));
-    return secondsAway + 60 < minimumTravelSeconds;
-  }).length;
 }
 
 async function buildTheoreticalPassages(
@@ -334,7 +230,6 @@ async function buildTheoreticalPassages(
       targetStopIds.forEach((physicalStopId) => {
         const scheduleKey = getScheduleKey(context.request.lineId, context.request.directionId, physicalStopId);
         const scheduleEntries = timetables.stopSchedules[scheduleKey] ?? [];
-        let imminentAcceptedCount = 0;
 
         scheduleEntries.forEach(([serviceIndex, departures]) => {
           const service = timetables.services[serviceIndex];
@@ -367,38 +262,6 @@ async function buildTheoreticalPassages(
             seenKeys.add(seenKey);
             const secondsAway = Math.max(0, Math.round((departureDate.getTime() - nowMs) / 1000));
 
-            const originStopId = context.fullLineStops[0]?.stopId;
-            const minimumTravelSeconds =
-              originStopId
-                ? computeMinimumScheduledTravelSeconds(
-                    timetables,
-                    context.request.lineId,
-                    context.request.directionId,
-                    originStopId,
-                    physicalStopId,
-                    serviceIndex
-                  )
-                : null;
-
-            if (isImpossibleTheoreticalPassage(context, timetables, physicalStopId, serviceIndex, secondsAway)) {
-              continue;
-            }
-
-            if (
-              minimumTravelSeconds !== null &&
-              secondsAway + 60 < minimumTravelSeconds
-            ) {
-              const occupiedImminentSlots =
-                getImminentVisiblePassageCount(context, physicalStopId, minimumTravelSeconds, nowMs) +
-                imminentAcceptedCount;
-
-              if (occupiedImminentSlots >= context.visibleVehicles.length) {
-                continue;
-              }
-
-              imminentAcceptedCount += 1;
-            }
-
             results.push({
               vehicleId: `${context.request.lineId}:${service.id}:${departureSeconds}`,
               lineId: context.request.lineId,
@@ -430,7 +293,10 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
   const orderedStopsCache = new Map<string, Promise<LineStop[]>>();
   const loadOrderedLineStops = (lineId: string, directionId?: string, anchorStopId?: string): Promise<LineStop[]> => {
     const cacheKey = `${lineId}::${directionId ?? "all"}::${anchorStopId ?? "all"}`;
-    const pendingValue = orderedStopsCache.get(cacheKey) ?? getCatalogLineStops(lineId, directionId, anchorStopId);
+    const pendingValue = orderedStopsCache.get(cacheKey) ?? getCatalogLineStops(lineId, directionId, anchorStopId).catch((error) => {
+      orderedStopsCache.delete(cacheKey);
+      throw error;
+    });
     orderedStopsCache.set(cacheKey, pendingValue);
     return pendingValue;
   };
@@ -490,10 +356,9 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
         );
     const requestResults = await Promise.all(
       candidateRequests.map(async (request) => {
-        const [fullLineStops, lineStops, vehicles] = await Promise.all([
-          loadOrderedLineStops(request.lineId, request.directionId),
+        const [lineStops, vehicles] = await Promise.all([
           loadOrderedLineStops(request.lineId, request.directionId, request.anchorStopId),
-          adapter.getRealtimeVehicles(request.lineId, request.directionId, request.anchorStopId)
+          request.vehicles ?? adapter.getRealtimeVehicles(request.lineId, request.directionId, request.anchorStopId).catch(() => [])
         ]);
         const line = runtime.lineById.get(request.lineId);
         const realtimePassages = line
@@ -505,15 +370,12 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
               stopById: runtime.stopById,
               normalizeLineReference: config.normalizeLineReference,
               targetStopIds
-            })
+            }, vehicles)
           : [];
 
         return {
           context: {
-            request,
-            fullLineStops,
-            visibleVehicles: vehicles,
-            realtimePassages
+            request
           },
           realtimePassages
         };

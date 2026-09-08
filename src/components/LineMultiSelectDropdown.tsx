@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Line } from "../domain/types";
 
 type LineMultiSelectDropdownProps = {
@@ -20,7 +20,7 @@ function getButtonLabel(selectedCount: number, directionName: string | null, dis
     return directionName ? `Choisir pour ${directionName}` : "Choisir des lignes";
   }
 
-  return `${selectedCount} ligne(s)`;
+  return `${selectedCount} ligne${selectedCount > 1 ? "s" : ""}`;
 }
 
 export function LineMultiSelectDropdown({
@@ -32,6 +32,8 @@ export function LineMultiSelectDropdown({
   onSelectAll,
   onClearSelection
 }: LineMultiSelectDropdownProps): JSX.Element {
+  const panelId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -55,8 +57,16 @@ export function LineMultiSelectDropdown({
   }, [disabled, lines.length]);
 
   return (
-    <div ref={containerRef} className="nav-multiselect">
+    <div ref={containerRef} className="nav-multiselect"
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false); }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") { setIsOpen(false); triggerRef.current?.focus(); }
+      }}
+    >
       <button
+        ref={triggerRef}
+        aria-controls={panelId}
+        aria-label={`Lignes : ${getButtonLabel(selectedLineIds.length, directionName, disabled)}`}
         type="button"
         className="nav-multiselect__trigger"
         onClick={() => {
@@ -72,13 +82,13 @@ export function LineMultiSelectDropdown({
       </button>
 
       {isOpen ? (
-        <div className="nav-multiselect__panel">
+        <div id={panelId} className="nav-multiselect__panel">
           <div className="nav-multiselect__toolbar">
             <button type="button" className="ghost-button" onClick={onSelectAll}>
-              Tout
+              Tout sélectionner
             </button>
             <button type="button" className="ghost-button" onClick={onClearSelection}>
-              Rien
+              Effacer
             </button>
           </div>
 

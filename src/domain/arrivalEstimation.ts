@@ -1,3 +1,4 @@
+import { isVehicleFresh } from "./vehiclePositioning";
 import type { LineStop, RealtimePassageStatus, VehiclePosition } from "./types";
 
 export type EstimatedArrival = {
@@ -10,6 +11,7 @@ export type EstimatedArrival = {
   sourceType?: "REALTIME" | "THEORETICAL";
 };
 
+// ponytail: fixed travel time per segment; use timetable or measured durations when available.
 const DEFAULT_SEGMENT_SECONDS = 90;
 const DEFAULT_DWELL_SECONDS = 20;
 const FALLBACK_PROGRESS = 0.5;
@@ -40,8 +42,8 @@ function estimateVehicleArrivalSeconds(vehicle: VehiclePosition, lineStops: Line
   const previousIndex = vehicle.stopIdPrevious ? stopIndexById.get(vehicle.stopIdPrevious) : undefined;
   const nextIndex = vehicle.stopIdNext ? stopIndexById.get(vehicle.stopIdNext) : undefined;
 
-  if (previousIndex === targetIndex && vehicle.status === "STOPPED") {
-    return 0;
+  if (previousIndex === targetIndex) {
+    return vehicle.status === "STOPPED" && (vehicle.progressBetweenStops ?? 0) <= 0.04 ? 0 : null;
   }
 
   if (previousIndex === undefined && nextIndex === undefined) {
@@ -72,10 +74,6 @@ function estimateVehicleArrivalSeconds(vehicle: VehiclePosition, lineStops: Line
   }
 
   if (previousIndex !== undefined) {
-    if (previousIndex === targetIndex) {
-      return 0;
-    }
-
     const remainingSegments = Math.max(0, targetIndex - previousIndex);
     return Math.round(DEFAULT_DWELL_SECONDS + remainingSegments * DEFAULT_SEGMENT_SECONDS);
   }
@@ -90,16 +88,18 @@ export function estimateArrivals(
 ): EstimatedArrival[] {
   return vehicles
     .map((vehicle): EstimatedArrival | null => {
-      const secondsAway = estimateVehicleArrivalSeconds(vehicle, lineStops);
+      if (!isVehicleFresh(vehicle, nowMs)) return null;
+      const estimatedSeconds = estimateVehicleArrivalSeconds(vehicle, lineStops);
+      const secondsAway = estimatedSeconds === null ? null : estimatedSeconds - Math.max(0, Math.floor((nowMs - Date.parse(vehicle.timestamp)) / 1000));
 
-      if (secondsAway === null) {
+      if (secondsAway === null || !Number.isFinite(secondsAway) || secondsAway < -30) {
         return null;
       }
 
       return {
         vehicleId: vehicle.vehicleId,
         lineId: vehicle.lineId,
-        secondsAway,
+        secondsAway: Math.max(0, secondsAway),
         minutesAway: Math.max(0, Math.round(secondsAway / 60)),
         expectedAt: new Date(nowMs + secondsAway * 1000).toISOString(),
         status: getArrivalStatus(secondsAway),

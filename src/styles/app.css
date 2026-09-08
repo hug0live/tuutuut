@@ -42,7 +42,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -70,7 +71,7 @@ button {
 .card {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 28px;
+  border-radius: 22px;
   box-shadow: var(--shadow);
 }
 
@@ -87,7 +88,9 @@ button {
 
 .app-navbar {
   width: 100%;
-  padding: 8px clamp(18px, 3vw, 42px);
+  max-width: 1480px;
+  margin-inline: auto;
+  padding: 16px clamp(18px, 3vw, 42px);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -124,10 +127,10 @@ button {
 
 .app-navbar__burger {
   display: none;
-  width: 42px;
-  height: 42px;
+  min-width: 96px;
+  min-height: 44px;
   margin-left: auto;
-  padding: 0;
+  padding: 0 14px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.88);
@@ -148,7 +151,8 @@ button {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
@@ -157,15 +161,15 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  align-items: center;
+  align-items: flex-end;
   min-width: 0;
 }
 
 .app-navbar__search {
-  flex: 0 1 300px;
-  max-width: 320px;
+  flex: 1 1 260px;
+  max-width: 380px;
   min-width: 0;
-  align-self: center;
+  align-self: flex-end;
 }
 
 .app-navbar__validated {
@@ -179,7 +183,7 @@ button {
 }
 
 .app-navbar__panel > .error-state--compact {
-  display: none;
+  flex-basis: 100%;
 }
 
 .nav-field {
@@ -198,7 +202,7 @@ button {
 
 .nav-field__label {
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: 0.72rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -207,8 +211,8 @@ button {
 .nav-select,
 .nav-multiselect__trigger,
 .nav-confirm-button {
-  min-height: 38px;
-  border-radius: 999px;
+  min-height: 44px;
+  border-radius: 12px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.88);
   color: var(--ink);
@@ -319,7 +323,7 @@ button {
 
 .city-indicator__label {
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: 0.72rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -356,8 +360,8 @@ button {
 }
 
 .watch-pill__remove {
-  width: 24px;
-  height: 24px;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: 999px;
   background: rgba(16, 32, 39, 0.08);
@@ -370,7 +374,8 @@ button {
 }
 
 .stop-selector--compact .search-input {
-  border-radius: 999px;
+  border-radius: 12px;
+  min-height: 44px;
   padding: 9px 14px;
   background: rgba(255, 255, 255, 0.88);
 }
@@ -520,6 +525,7 @@ button {
 
 .dashboard-panel {
   width: 100%;
+  max-width: 1480px;
   margin: 0 auto;
   padding-inline: clamp(18px, 3vw, 42px);
   min-width: 0;
@@ -596,7 +602,7 @@ button {
 
 .line-diagram-layout {
   display: grid;
-  grid-template-columns: minmax(0, 3.4fr) minmax(220px, 1fr) minmax(220px, 1fr);
+  grid-template-columns: minmax(0, 2.6fr) repeat(2, minmax(210px, 1fr));
   gap: 18px;
   align-items: stretch;
 }
@@ -665,7 +671,7 @@ button {
 
 .line-diagram__svg {
   width: 100%;
-  min-width: 860px;
+  min-width: 640px;
   display: block;
 }
 
@@ -752,7 +758,7 @@ button {
 
 .next-arrival-card--realtime {
   background: rgba(255, 255, 255, 0.92);
-  animation: realtimeCardFade 3.8s infinite ease-in-out;
+  border-color: rgba(11, 122, 117, 0.28);
 }
 
 .next-arrival-card--standalone {
@@ -841,7 +847,7 @@ button {
 
 .next-arrival-card__badge {
   justify-self: start;
-  min-height: 38px;
+  min-height: 44px;
   padding: 8px 12px;
   border-radius: 14px;
   display: inline-grid;
@@ -851,7 +857,9 @@ button {
 }
 
 .next-arrival-card__value {
-  font-size: clamp(2rem, 2.8vw, 3rem);
+  font-size: clamp(1.65rem, 2.3vw, 2.8rem);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
   line-height: 0.95;
   letter-spacing: -0.06em;
 }
@@ -923,7 +931,7 @@ button {
 }
 
 .mobile-arrivals-card__diagram .line-diagram__svg {
-  min-width: 100%;
+  min-width: 640px;
 }
 
 .mobile-arrivals-card__item {
@@ -936,7 +944,7 @@ button {
 
 .mobile-arrivals-card__item--realtime {
   background: rgba(255, 255, 255, 0.92);
-  animation: realtimeCardFade 3.8s infinite ease-in-out;
+  border-color: rgba(11, 122, 117, 0.28);
 }
 
 .mobile-arrivals-card__item-header {
@@ -969,7 +977,9 @@ button {
 
 .mobile-arrivals-card__value {
   display: block;
-  font-size: clamp(1.75rem, 8vw, 2.5rem);
+  font-size: clamp(1.5rem, 6vw, 2.2rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
   line-height: 0.95;
   letter-spacing: -0.06em;
 }
@@ -978,39 +988,6 @@ button {
   margin: 10px 0 0;
   color: var(--muted);
   font-weight: 600;
-}
-
-@keyframes realtimeCardFade {
-  0% {
-    background: rgba(255, 255, 255, 0.92);
-    border-color: rgba(16, 32, 39, 0.08);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.45),
-      0 0 0 rgba(224, 62, 62, 0);
-  }
-
-  50% {
-    background: rgba(255, 196, 196, 0.98);
-    border-color: rgba(224, 62, 62, 0.52);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.4),
-      0 0 38px rgba(224, 62, 62, 0.2);
-  }
-
-  100% {
-    background: rgba(255, 255, 255, 0.92);
-    border-color: rgba(16, 32, 39, 0.08);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.45),
-      0 0 0 rgba(224, 62, 62, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .next-arrival-card--realtime,
-  .mobile-arrivals-card__item--realtime {
-    animation: none;
-  }
 }
 
 .loading-state,
@@ -1163,8 +1140,19 @@ button {
   }
 
   .search-box {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
+
+  .app-navbar__search { max-width: none; flex-basis: 100%; }
+  .app-topbar:has(.app-navbar__panel--open) { position: relative; }
+  .nav-multiselect__panel { position: static; width: 100%; margin-top: 8px; }
+  .dashboard-heading { align-items: stretch; flex-direction: column; }
+  .dashboard-panel { padding-inline: 14px; }
+  .dashboard-empty { min-height: 240px; padding: 24px; }
+  .mobile-arrivals-card__item { padding: 12px; }
+  .mobile-arrivals-card__caption { font-size: 0.82rem; }
+  .mobile-arrivals-card__item-header { gap: 4px; }
+  .mobile-arrivals-card__source { display: none; }
 
   .line-diagram__header {
     flex-direction: column;
@@ -1217,7 +1205,7 @@ button {
   }
 
   .mobile-arrivals-card__grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .combined-diagram--mobile-hidden {
@@ -1238,4 +1226,37 @@ button {
   .combined-diagram .line-diagram__svg {
     min-width: 100%;
   }
+}
+
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+button, input, select { touch-action: manipulation; }
+input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
+button:disabled { cursor: not-allowed; }
+.nav-field, .nav-select { min-width: 0; }
+.nav-field { flex: 0 1 210px; }
+.nav-select { max-width: 100%; }
+.nav-field--lines { flex-basis: 220px; }
+.stop-selector > .nav-field__label { display: block; margin-bottom: 4px; }
+.combined-diagram { min-width: 0; padding: 22px; }
+.line-diagram__title-group h3 { margin: 0; }
+.direction-caption, .update-caption { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
+.mobile-arrivals-card__header { gap: 4px; }
+.mobile-arrivals-card__stop-name { font-size: 1.25rem; }
+.arrival-line-label { display: block; margin-bottom: 12px; color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+.dashboard-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-block: 8px 12px; }
+.dashboard-heading h1 { margin: 6px 0; font-size: clamp(1.8rem, 3vw, 2.6rem); line-height: 1.15; letter-spacing: -0.05em; }
+.dashboard-heading p { margin: 0; color: var(--muted); }
+.dashboard-heading button { flex-shrink: 0; min-height: 44px; }
+.city-selection-prompt { margin-top: clamp(12px, 5vh, 64px); }
+.city-selection-prompt__button:hover { border-color: var(--accent); background: var(--accent-soft); }
+.next-arrival-card__source { font-size: 0.7rem; min-width: 0; min-height: 24px; padding: 3px 8px; border-radius: 6px; background: var(--accent-soft); }
+.error-state { flex-direction: column; gap: 4px; }
+@media (max-width: 760px) {
+  .dashboard-heading { align-items: stretch; flex-direction: column; gap: 14px; }
+  .nav-field { flex-basis: 100%; }
+  .nav-field--city { flex-basis: 100%; }
+  .search-input, .nav-select { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
