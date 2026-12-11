@@ -293,7 +293,7 @@ integration('Q03.2', async (check) => {
   for (const city of cities)
     for (const order of permutations([1, 2, 3])) {
       const l = lab(city)
-      l.network.lines.push({ ...l.line, number: 'X', id: 9000 })
+      l.network.lines.push({ ...l.line, number: 'X', id: 9000, references:['test:Line:X'] })
       const replies = new Map()
       const pending = []
       for (const generation of [1, 2, 3]) {

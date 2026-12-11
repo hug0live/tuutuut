@@ -75,7 +75,7 @@ function naturalSort(left: string, right: string): number {
 }
 
 function getStopGroupKey(stop: CatalogStop): string {
-  return normalizeText(stop.name) || stop.id;
+  return stop.id;
 }
 
 function buildLogicalStopId(groupKey: string): string {
@@ -150,40 +150,22 @@ export function getBestPattern(
     ? line.patterns.filter((pattern) => pattern.directionId === directionId)
     : [...line.patterns];
 
-  const candidatePatterns =
-    anchorStopIds.length > 0 &&
-    matchingDirectionPatterns.some((pattern) =>
-      anchorStopIds.some((anchorStopId) => pattern.stopIds.includes(anchorStopId))
-    )
-      ? matchingDirectionPatterns.filter((pattern) =>
-          anchorStopIds.some((anchorStopId) => pattern.stopIds.includes(anchorStopId))
-        )
-      : matchingDirectionPatterns;
-
-  return [...candidatePatterns].sort(
-    (left, right) =>
-      right.tripCount - left.tripCount ||
-      right.stopIds.length - left.stopIds.length ||
-      naturalSort(left.headsign, right.headsign)
-  )[0];
+  const paths = matchingDirectionPatterns.filter(pattern =>
+    !anchorStopIds.length || anchorStopIds.some(stop => pattern.stopIds.includes(stop))
+  )
+  // Une variante n'est résolue que si toutes les séquences concordent.
+  const first=paths[0]
+  return first && paths.every(p=>p.directionId===first.directionId &&
+    JSON.stringify(p.stopIds)===JSON.stringify(first.stopIds)) ? first : undefined
 }
 
-export function truncatePatternAtAnchor(pattern: CatalogPattern, anchorStopIds: string[] = []): CatalogPattern {
-  if (anchorStopIds.length === 0) {
-    return pattern;
-  }
-
-  const cutoffIndex = pattern.stopIds.findIndex((stopId) => anchorStopIds.includes(stopId));
-
-  if (cutoffIndex < 0) {
-    return pattern;
-  }
-
-  return {
-    ...pattern,
-    id: `${pattern.id}::cut:${cutoffIndex}`,
-    stopIds: pattern.stopIds.slice(0, cutoffIndex + 1)
-  };
+export function truncatePatternAtAnchor(pattern: CatalogPattern, anchorStopIds: string[] = [], sequence?:number): CatalogPattern | undefined {
+  if (!anchorStopIds.length) return pattern
+  const indices=pattern.stopIds.flatMap((id,index)=>anchorStopIds.includes(id)&&
+    (sequence===undefined||index+1===sequence)?[index]:[])
+  if(indices.length!==1)return undefined
+  const index=indices[0]!
+  return {...pattern,id:pattern.id+'::cut:'+index,stopIds:pattern.stopIds.slice(0,index+1)}
 }
 
 export function createCatalogApi(catalogUrl: string, sourceLabel: string) {
@@ -336,6 +318,7 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string) {
 
     const displayPattern = truncatePatternAtAnchor(pattern, anchorStopIds);
 
+    if (!displayPattern) return [];
     return displayPattern.stopIds.map((stopId, index) => ({
       stopId,
       stopName: runtime.stopById.get(stopId)?.name ?? stopId,

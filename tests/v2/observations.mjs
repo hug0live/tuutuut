@@ -16,7 +16,7 @@ integration('Q07.1', async (check) => {
       ['460', '60', 696],
       ['461', '61', 678],
     ]) {
-      await l.poll([], { line: { id, shortName } })
+      await l.candidates([], { line: { id, shortName } })
       check(order + ' route ' + id, hits(l).at(-1), 'lines/' + target + '/online-vehicles')
     }
   }
@@ -27,7 +27,7 @@ forNetworks('Q07.2', async (base, check, city) => {
     if (variant === 'archive') l.line.archivedAt = iso(l.now)
     if (variant === 'sans référence') l.line.references = []
     if (variant === 'doublon') l.network.lines.push({ ...l.line, id: 99999 })
-    const result = await attempt(() => l.poll())
+    const result = await attempt(() => l.candidates())
     check(variant, hits(l), [])
     check('motif ' + variant, result.code, variant === 'doublon' ? 'AMBIGUOUS' : 'ABSENT')
   }
@@ -38,7 +38,7 @@ forNetworks('Q07.3', async (base, check, city) => {
     const aliases = [...l.line.references, 'alias-validé']
     if (variant !== 'retrait') l.line.references = aliases
     if (variant === 'collision') l.network.lines.push({ ...l.line, id: 99999, references: aliases.slice(-1) })
-    await attempt(() => l.poll([], { aliases }))
+    await attempt(() => l.candidates([], { aliases }))
     check(variant, hits(l), variant === 'collision' ? [] : ['lines/' + l.line.id + '/online-vehicles'])
   }
 })
@@ -58,13 +58,13 @@ forNetworks('Q08.1', async (l, check) => {
     const [field, value] = Object.entries(patch)[0]
     if (field.includes('.')) bad.activity[field.split('.')[1]] = value
     else bad[field] = value
-    check(field, ids(await l.poll([bad, l.point(300, 2)])), ['2'])
+    check(field, ids(await l.candidates([bad, l.point(300, 2)])), ['2'])
     l.now += 10000
   }
 })
 forNetworks('Q08.2', async (l, check) => {
   for (const id of [null, 0, -1, 1.5, '1', Number.MAX_SAFE_INTEGER + 1]) {
-    check(typeof id + ' ' + id, ids(await l.poll([l.point(100, id)])), [])
+    check(typeof id + ' ' + id, ids(await l.candidates([l.point(100, id)])), [])
     l.now += 10000
   }
 })
@@ -74,7 +74,7 @@ forNetworks('Q08.3', async (l, check) => {
       const rows = [l.point(100), l.point(x)]
       check(
         x + ' inversé=' + reverse,
-        ids(await l.poll(reverse ? rows.reverse() : rows)),
+        ids(await l.candidates(reverse ? rows.reverse() : rows)),
         x === 100 ? ['1'] : [],
       )
       l.now += 10000
@@ -84,12 +84,12 @@ forNetworks('Q08.4', async (l, check) => {
   const a = l.point(),
     b = l.point(300, 2)
   b.activity.markerId = a.activity.markerId
-  check('conflit', ids(await l.poll([a, b])), [])
+  check('conflit', ids(await l.candidates([a, b])), [])
   l.now += 10000
   const corrected = l.point(400, 2)
   check(
     'réaffectation',
-    (await l.poll([corrected], { reassigned: true })).map((v) => v.status),
+    (await l.candidates([corrected], { reassigned: true })).map((v) => v.status),
     ['UNKNOWN'],
   )
 })
@@ -97,7 +97,7 @@ forNetworks('Q08.5', async (l, check) => {
   for (const operatorId of [null, 999999]) {
     const v = l.point()
     v.operatorId = operatorId
-    check('opérateur ' + operatorId, ids(await l.poll([v])), operatorId === null ? ['1'] : [])
+    check('opérateur ' + operatorId, ids(await l.candidates([v])), operatorId === null ? ['1'] : [])
     l.now += 10000
   }
 })
@@ -105,16 +105,16 @@ integration('Q08.6', async (check) => {
   const l = lab('tcl')
   const metro = l.network.lines.find((x) => x.number === 'Métro A')
   assert.deepEqual([metro.onlineMarkerCount, metro.onlineVehicleCount], [6, 0])
-  const rows = await l.poll([], { line: { id: 'MA', shortName: metro.number } })
+  const rows = await l.candidates([], { line: { id: 'MA', shortName: metro.number } })
   check('marqueurs et passages', [rows.length, (await l.passages(rows)).length], [0, 0])
 })
 forNetworks('Q09.1', async (l, check) => {
   const previous = l.network.lines
   l.network.lines = []
-  const first = await attempt(() => l.poll([], { revision: 'r' }))
+  const first = await attempt(() => l.candidates([], { revision: 'r' }))
   check('absence', !!first.error, true)
   l.network = { ...l.network, lines: previous }
-  const next = await attempt(() => l.poll([], { revision: 'r+1' }))
+  const next = await attempt(() => l.candidates([], { revision: 'r+1' }))
   check('nouvelle résolution', [!!next.error, hits(l).length], [false, 1])
 })
 integration('Q09.2', async (check) => {
@@ -128,12 +128,12 @@ integration('Q09.2', async (check) => {
       return Response.json([row])
     }
   }
-  const [a, b] = await Promise.all([l.poll(), l.poll([], { networkId: 4 })])
+  const [a, b] = await Promise.all([l.candidates(), l.candidates([], { networkId: 4 })])
   check('requêtes indépendantes', n, 2)
-  check('même ID, positions différentes', a[0]?.progressBetweenStops !== b[0]?.progressBetweenStops, true)
+  check('même ID, positions différentes', a[0]?.lon !== b[0]?.lon, true)
   l.now += 5001
-  await l.poll()
-  await l.poll([], { networkId: 4 })
+  await l.candidates()
+  await l.candidates([], { networkId: 4 })
   check('deux renouvellements', n, 4)
 })
 forNetworks('Q09.3', async (base, check, city) => {
@@ -143,11 +143,11 @@ forNetworks('Q09.3', async (base, check, city) => {
     if (variant === 'archive') l.line.archivedAt = iso(l.now)
     if (variant === 'réseau') l.network.id = -1
     if (variant === '503') l.respond = () => new Response('', { status: 503 })
-    const first = await attempt(() => l.poll([l.point()]))
+    const first = await attempt(() => l.candidates([l.point()]))
     check(variant + ' suspension', first.value?.length ?? 0, 0)
     l.network = good
     delete l.respond
-    const second = await attempt(() => l.poll([l.point()], { revision: 'r+1' }))
+    const second = await attempt(() => l.candidates([l.point()], { revision: 'r+1' }))
     check(variant + ' reprise', second.value?.length, 1)
   }
 })
@@ -240,7 +240,7 @@ forNetworks('Q12.3', async (base, check, city) => {
     const row = l.point(100)
     if (kind === 'markerId') row.activity.markerId += '-2'
     if (kind === 'lineId') {
-      l.network.lines.push({ ...l.line, number: 'X', id: 9000 })
+      l.network.lines.push({ ...l.line, number: 'X', id: 9000, references:['test:Line:X'] })
       row.activity.lineId = 9000
       await l.poll([row], { line: { id: 'X', shortName: 'X' } })
       l.now += 10000
@@ -321,7 +321,7 @@ forNetworks('Q24.1', async (base, check, city) => {
               headers: { 'Content-Type': 'text/html' },
             })
           : null
-      const result = await attempt(() => l.poll([l.point()]))
+      const result = await attempt(() => l.candidates([l.point()]))
       check(
         endpoint + ' ' + status,
         status === 200 ? ids(result.value ?? []) : !!result.error,
@@ -330,11 +330,11 @@ forNetworks('Q24.1', async (base, check, city) => {
     }
 })
 forNetworks('Q24.3', async (l, check) => {
-  check('extension', ids(await l.poll([{ ...l.point(), extensionV3: true }])), ['1'])
+  check('extension', ids(await l.candidates([{ ...l.point(), extensionV3: true }])), ['1'])
   check('trace', l.logs.length > 0, true)
   l.now += 10000
   const row = l.point()
   row.activity.marker = row.activity.markerId
   delete row.activity.markerId
-  check('renommage', ids(await l.poll([row])), [])
+  check('renommage', ids(await l.candidates([row])), [])
 })

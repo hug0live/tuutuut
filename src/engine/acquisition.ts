@@ -11,6 +11,7 @@ export class Rejected extends Error {
 
 export type Candidate = {
   vehicleId: string
+  status: 'UNKNOWN'
   marker: string
   ref: string
   networkId: number
@@ -91,6 +92,7 @@ export function normalize(
     raw.set(vehicleId, signature)
     candidates.set(vehicleId, {
       vehicleId,
+      status: 'UNKNOWN',
       ref: row.ref,
       marker: a.markerId,
       networkId,

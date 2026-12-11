@@ -72,6 +72,7 @@ const bundle = await build({
     export * from './src/domain/arrivalEstimation'
     export * from './src/domain/vehiclePositioning'
     export * from './src/engine/acquisition'
+    export * from './src/engine/bindings'
   `,
     resolveDir: process.cwd(),
   },
@@ -216,6 +217,43 @@ export function lab(city = 't2c', time = start) {
       },
     }
   }
+  // Liaisons du profil de recette uniquement. Aucune découverte par numéro.
+  const feed = new api.Feed('/api/bus-tracker')
+  const bindings = original.network.data.lines.map((x) => ({
+    networkId,
+    networkRef: city.toUpperCase(),
+    lineId: x.id,
+    reference: x.references[0],
+    route: x.type === 'SUBWAY' ? 'MA' : x.references[0].split(':').at(-1),
+    mode: x.type,
+    source: 'R14',
+    from: start - 86400000,
+    until: start + 86400000,
+    revision: 'r',
+  }))
+  bindings.push({
+    ...bindings.find((b) => b.route === route),
+    route: 'X',
+    lineId: 9000,
+    reference: 'test:Line:X',
+  })
+  async function acquire(rows, extra) {
+    state.rows = rows
+    const key = extra.line?.id ?? route
+    const binding = { ...bindings.find((b) => b.route === key), ...extra }
+    if (extra.networkId)
+      binding.networkRef = Object.keys(profiles)
+        .find((c) => profiles[c][0] === extra.networkId)
+        .toUpperCase()
+    return feed.list(binding, undefined, extra.generation).catch((e) => {
+      if (e.code === 'CANCELLED' || e.code === 'STALE') return { candidates: [] }
+      throw e
+    })
+  }
+  async function candidates(rows = state.rows, extra = {}) {
+    const { candidates } = await acquire(rows, extra)
+    return candidates
+  }
   async function poll(rows = state.rows, extra = {}) {
     state.rows = rows
     return api.busTrackerProvider.getVehicles({ ...request, ...extra })
@@ -223,7 +261,7 @@ export function lab(city = 't2c', time = start) {
   function passages(vehicles, target = '1') {
     return api.busTrackerProvider.getPassages({ ...request, targetStopIds: new Set([target]) }, vehicles)
   }
-  return Object.assign(state, { api, adapter, request, line, shape, point, poll, passages })
+  return Object.assign(state, { api, adapter, request, line, shape, point, candidates, poll, passages })
 }
 
 export function timetable(date, seconds, days = '1111111') {

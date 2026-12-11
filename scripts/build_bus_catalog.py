@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 NETWORKS = {
-    "tcl": ("TCL_GTFS_ZIP", "/tmp/lyon_tcl_gtfs.zip", {"3", "11"}, "GTFS TCL officiel"),
+    "tcl": ("TCL_GTFS_ZIP", "/tmp/lyon_tcl_gtfs.zip", {"0", "3", "11"}, "GTFS TCL officiel"),
     "t2c": ("T2C_GTFS_ZIP", "/tmp/t2c_gtfs.zip", {"0", "3"}, "GTFS T2C officiel"),
     "tbm": ("TBM_GTFS_ZIP", "/tmp/tbm_gtfs.zip", {"0", "3", "4"}, "GTFS TBM officiel"),
 }
