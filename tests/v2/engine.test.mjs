@@ -1,0 +1,36 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { lab, cities, capture, profiles } from './lab.mjs'
+
+test('les neuf lots ne deviennent pas des mesures à la normalisation', () => {
+  for (const city of cities) {
+    const l = lab(city)
+    const [networkId, lineId] = profiles[city]
+    const operators = new Set(l.network.operators.map((x) => x.id))
+    for (const { data } of capture[city].lots) {
+      const { candidates } = l.api.normalize(data, networkId, lineId, l.line.type, operators)
+      assert.equal(candidates.length, data.length)
+      assert(candidates.every((c) => !('timestamp' in c)))
+    }
+    const a = l.point(),
+      b = l.point(260, 2)
+    b.activity.markerId = a.activity.markerId
+    assert.equal(l.api.normalize([a, b], networkId, lineId, l.line.type, operators).refusals.size, 2)
+  }
+})
+test('mutualisation, expiration et suspension HTTP', async () => {
+  const l = lab(),
+    http = new l.api.Requests('/api/bus-tracker')
+  const path = capture.t2c.lots[0].url
+  await Promise.all([http.get(path, 'r', 5000), http.get(path, 'r', 5000)])
+  assert.equal(l.requests.length, 1)
+  l.now += 5000
+  l.respond = () => new Response('', { status: 429, headers: { 'Retry-After': '60' } })
+  await assert.rejects(http.get(path, 'r', 5000), /HTTP_429/)
+  await assert.rejects(http.get(path, 'r', 5000), /SUSPENDED/)
+  assert.equal(l.requests.length, 2)
+  l.now += 60000
+  delete l.respond
+  await http.get(path, 'r', 5000)
+  assert.equal(l.requests.length, 3)
+})

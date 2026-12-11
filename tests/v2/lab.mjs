@@ -71,6 +71,7 @@ const bundle = await build({
     export * from './src/components/CombinedStopDiagram'
     export * from './src/domain/arrivalEstimation'
     export * from './src/domain/vehiclePositioning'
+    export * from './src/engine/acquisition'
   `,
     resolveDir: process.cwd(),
   },
@@ -159,6 +160,7 @@ export function lab(city = 't2c', time = start) {
     fetch,
     console,
     URL,
+    AbortController,
     AbortSignal: {
       timeout: (ms) => {
         assert.equal(ms, 8000)
