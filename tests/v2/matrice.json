@@ -1,0 +1,1202 @@
+[
+  {
+    "Test": "Q01.1",
+    "Audit": "A01",
+    "Gravité": "Élevée",
+    "Niveau": "UI",
+    "Préconditions": "Favori valide restauré, production puis StrictMode",
+    "Action ou variations": "Répondre au premier lot accepté à t+100 ms",
+    "Résultat exigé": "Un seul état publié dès résolution avant prochain poll, aucun écran vide intermédiaire",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q01.2",
+    "Audit": "A01",
+    "Gravité": "Élevée",
+    "Niveau": "UI",
+    "Préconditions": "Même arrêt, direction 0 remplacée par 1",
+    "Action ou variations": "Réponse sens 0 après la substitution",
+    "Résultat exigé": "Retrait immédiat de 0, requête 1 immédiate, aucune carte 0",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q01.3",
+    "Audit": "A01",
+    "Gravité": "Élevée",
+    "Niveau": "UI",
+    "Préconditions": "Aucun favori ni ville",
+    "Action ou variations": "Démarrer puis choisir ville seule",
+    "Résultat exigé": "Aucun appel de positions sans sélection valide",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q02.1",
+    "Audit": "A02",
+    "Gravité": "Critique",
+    "Niveau": "UI",
+    "Préconditions": "T2C A vers stop-group:disparu",
+    "Action ou variations": "Restaurer puis focus",
+    "Résultat exigé": "Sélection à revalider, zéro marqueur et zéro ETA, aucune substitution par terminus",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q02.2",
+    "Audit": "A02",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Arrêt présent seulement dans le sens opposé",
+    "Action ou variations": "Résoudre sens 0",
+    "Résultat exigé": "Cible refusée, aucune variante par défaut",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q03.1",
+    "Audit": "A03",
+    "Gravité": "Élevée",
+    "Niveau": "UI",
+    "Préconditions": "Clermont avec favoris puis Bordeaux vide",
+    "Action ou variations": "Écouter toutes les écritures depuis un deuxième onglet",
+    "Résultat exigé": "Aucune écriture des favoris ou lignes de Clermont sous Bordeaux",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q03.2",
+    "Audit": "A03",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "A→B→A avec générations 1, 2 et 3",
+    "Action ou variations": "Libérer lots dans les six ordres possibles",
+    "Résultat exigé": "Seule génération 3 peut écrire état, historique et cache courant",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q04.1",
+    "Audit": "A04",
+    "Gravité": "Modérée",
+    "Niveau": "UI",
+    "Préconditions": "Sélection validable et texte modifié",
+    "Action ou variations": "Saisir autre nom sans choisir",
+    "Résultat exigé": "Invalider le brouillon, confirmation désactivée",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q04.2",
+    "Audit": "A04",
+    "Gravité": "Modérée",
+    "Niveau": "UI",
+    "Préconditions": "Stockage refusé, JSON tronqué, quota saturé",
+    "Action ou variations": "Tester chaque faute séparément",
+    "Résultat exigé": "Aucun crash, démarrage en mémoire, signal de non-persistance si écriture impossible",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q05.1",
+    "Audit": "A05",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Deux lignes X et Y, délai requête 8 s",
+    "Action ou variations": "X répond à 100 ms et Y reste pendante",
+    "Résultat exigé": "X publiée indépendamment, Y indisponible à 8 s, aucun mélange de lots",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q05.2",
+    "Audit": "A05",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Deux arrêts sur une ligne, appel en vol",
+    "Action ou variations": "Déclencher focus, pageshow et online puis retirer un abonnement",
+    "Résultat exigé": "Une requête, le second abonné reçoit le lot, dernier retrait annule le flux",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q05.3",
+    "Audit": "A05",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Catalogue bloqué, limite de test 8 s",
+    "Action ou variations": "Résolution à 9 s après annulation",
+    "Résultat exigé": "Pas de blocage global ni de mutation tardive, nouvelle tentative possible",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q06.1",
+    "Audit": "A06",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Catalogue TCL livré et réseau 91",
+    "Action ou variations": "Chercher T1 et la ligne 38666",
+    "Résultat exigé": "Hors périmètre, pas de liaison fictive avec T36 ou Relais",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q06.2",
+    "Audit": "A06",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "GTFS de test avec tram 0, route T1 et liaison qualifiée",
+    "Action ou variations": "Importer, aucune observation",
+    "Résultat exigé": "T1 sélectionnable, zéro véhicule",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q07.1",
+    "Audit": "A07",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "TBM 460 et 461, liaisons validées",
+    "Action ou variations": "Permuter les candidats 43, 44, 696, 678",
+    "Résultat exigé": "Résolution 696 et 678 exclusivement, ordre sans effet",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q07.2",
+    "Audit": "A07",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Même numéro, référence manquante, dupliquée ou archivée",
+    "Action ou variations": "Essayer chaque variante",
+    "Résultat exigé": "Aucune ligne par défaut, motif distinct absent ou ambigu",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q07.3",
+    "Audit": "A07",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Alias multiples approuvés pour une même entité",
+    "Action ou variations": "Ajouter puis retirer un alias confirmé",
+    "Résultat exigé": "Une liaison si les preuves convergent, blocage si deux cibles",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q08.1",
+    "Audit": "A08",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Objet de base qualifié",
+    "Action ou variations": "Muter séparément réseau, ligne, archive, mode, statut, ref ou markerId requis",
+    "Résultat exigé": "Chaque contradiction bloque l’objet, les voisins sains restent isolés",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q08.2",
+    "Audit": "A08",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Identifiant numérique",
+    "Action ou variations": "Tester null, 0, négatif, fraction, chaîne, entier non sûr",
+    "Résultat exigé": "Rejet typé, aucune conversion permissive",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q08.3",
+    "Audit": "A08",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Doublon bit à bit puis positions incompatibles pour même clé et même instant",
+    "Action ou variations": "Inverser ordre",
+    "Résultat exigé": "Une observation pour doublon exact, conflit suspend les deux versions",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q08.4",
+    "Audit": "A08",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Deux véhicules, même marqueur dans le réseau",
+    "Action ou variations": "Publier le lot puis une réaffectation documentée",
+    "Résultat exigé": "Les deux bloqués avant résolution, nouvel épisode sans historique hérité",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q08.5",
+    "Audit": "A08",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Opérateur absent avec null explicite ou attribut de confort absent",
+    "Action ou variations": "Comparer à opérateur inconnu renseigné",
+    "Résultat exigé": "Null et absence facultative admis, contradiction de relation mise en quarantaine",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q08.6",
+    "Audit": "A08",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "Compteurs TCL Métro A, 6 marqueurs et 0 véhicule",
+    "Action ou variations": "Appliquer les seuls compteurs",
+    "Résultat exigé": "Zéro point, aucun comblement d’effectif",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q09.1",
+    "Audit": "A09",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Ligne absente dans révision r, présente en r+1",
+    "Action ou variations": "Basculer révision avant fin du cache négatif",
+    "Résultat exigé": "Résolution relancée sur r+1, aucune absence héritée",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q09.2",
+    "Audit": "A09",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Même ID de ligne ou véhicule dans deux réseaux",
+    "Action ou variations": "Interroger simultanément",
+    "Résultat exigé": "Aucun partage entre réseaux, expiration indépendante",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q09.3",
+    "Audit": "A09",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Révision archivée ou réponse réseau invalide",
+    "Action ou variations": "Recharger puis rétablir les métadonnées",
+    "Résultat exigé": "Suspension, éviction des promesses rejetées, reprise contrôlée",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q10.1",
+    "Audit": "A10",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "Neuf lots originaux",
+    "Action ou variations": "Rejouer les deux sens dans les deux ordres",
+    "Résultat exigé": "Aucun marqueur réel, aucune ETA réelle, aucun sens attribué par sélection",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q10.2",
+    "Audit": "A10",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Ligne droite S, trois points admissibles",
+    "Action ou variations": "Abscisses 100, 160, 220 puis séquence miroir",
+    "Résultat exigé": "Hypothèse interne 0 puis 1 selon le jeu, aucune publication par géométrie seule",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q10.3",
+    "Audit": "A10",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Deux sélections opposées, preuve complète de course 0",
+    "Action ou variations": "Requêter 1 avant 0 puis inverser",
+    "Résultat exigé": "Uniquement sens 0, jamais les deux",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q10.4",
+    "Audit": "A10",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Autorité BT sur une course 0, trajectoire crédible contraire",
+    "Action ou variations": "Opposer les preuves",
+    "Résultat exigé": "Conflit, ni carte ni point, pas de réaffectation automatique",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q11.1",
+    "Audit": "A11",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "T2C 47449, trois coordonnées différentes",
+    "Action ou variations": "Rejouer les lots 0 à 2",
+    "Résultat exigé": "Aucune nouvelle mesure prouvée via lastSeenAt, since ou réception",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q11.2",
+    "Audit": "A11",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Mesure qualifiée, temps exact, budget 60 s",
+    "Action ou variations": "Âges −1, 0, 59999, 60000 et 60001 ms",
+    "Résultat exigé": "Refus, admission, admission, expiration, expiration",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q11.3",
+    "Audit": "A11",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Date absente, invalide, locale sans zone, since seul ou lastSeenAt seul",
+    "Action ou variations": "Réception immédiate",
+    "Résultat exigé": "Âge inconnu, zéro position réelle",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q11.4",
+    "Audit": "A11",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Âge estimé 59 s, erreur ±1 s",
+    "Action ou variations": "Puis erreur ±999 ms",
+    "Résultat exigé": "Refus à 60 s maximum, admission à 59999 ms maximum si autres preuves",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q11.5",
+    "Audit": "A11",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Heure de mesure absente, borne de bout en bout certifiée 20 s à réception",
+    "Action ou variations": "Avancer 39999 puis 40000 ms, rejouer sans nouvelle preuve",
+    "Résultat exigé": "Admis puis expiré si bornage complet, relecture sans prolongation",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q11.6",
+    "Audit": "A11",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Deux points à fenêtres de mesure chevauchantes",
+    "Action ou variations": "Permuter la réception",
+    "Résultat exigé": "Aucun ordre temporel exploitable pour inférer un mouvement",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q12.1",
+    "Audit": "A12",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Trajet S, bruit 100, 102, 99 puis 100, 100, 100",
+    "Action ou variations": "Évaluer séparément",
+    "Résultat exigé": "Indéterminé, aucun statut de mouvement ou arrêt commercial déduit",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q12.2",
+    "Audit": "A12",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Échantillon plus ancien, identique ou même date contradictoire",
+    "Action ou variations": "Permuter l’ordre de livraison",
+    "Résultat exigé": "Pas de recul, doublon ignoré, conflit simultané suspend la preuve",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q12.3",
+    "Audit": "A12",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Épisode en cours puis rupture marqueur, ligne, disparition ou trou de 31 s",
+    "Action ou variations": "Réintroduire même ID",
+    "Résultat exigé": "Nouvel historique vide, pas de sens résiduel",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q12.4",
+    "Audit": "A12",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Trajet S puis rebroussement au terminus",
+    "Action ou variations": "100, 160, 220, 160, 100",
+    "Résultat exigé": "Suspendre dès contradiction, pas de transfert automatique à une nouvelle course",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q13.1",
+    "Audit": "A13",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "TBM 59 sens 1 arrêt 5217",
+    "Action ou variations": "Rejouer lot 0",
+    "Résultat exigé": "Aucun des six passages calculés par l’ancien moteur ne devient réel",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q13.2",
+    "Audit": "A13",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Tronc commun vers Y ou Z, points uniquement communs",
+    "Action ou variations": "Sélectionner Y puis observer la branche Z",
+    "Résultat exigé": "Sens possible, branche inconnue puis incompatible, zéro desserte Y",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q13.3",
+    "Audit": "A13",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Course courte officielle et arrêt en aval du terminus",
+    "Action ou variations": "Ajouter suppression ou arrêt sauté",
+    "Résultat exigé": "Aucune desserte, aucun report sur la prochaine course",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q13.4",
+    "Audit": "A13",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Même trajet, deux courses proches dans le temps",
+    "Action ou variations": "Choisir heure la plus proche puis décaler de 3 min",
+    "Résultat exigé": "Identité toujours indéterminée sans preuve BT",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q13.5",
+    "Audit": "A13",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Course correcte, cible à 300 m, dernier point à 100 m, vitesse maximale 20 m/s",
+    "Action ou variations": "Âge maximal 10 s, incertitude spatiale 0",
+    "Résultat exigé": "À égalité avec la distance restante, cible potentiellement franchie, retrait",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q14.1",
+    "Audit": "A14",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Deux voies parallèles distantes de 12 m, points médians et rayon 10 m",
+    "Action ou variations": "Inverser l’ordre des formes",
+    "Résultat exigé": "Ambiguïté conservée, aucun premier gagnant",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q14.2",
+    "Audit": "A14",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Point à 11 m d’une forme unique, rayon 10 m, puis 10 m",
+    "Action ou variations": "Calculer les candidats",
+    "Résultat exigé": "Hors corridor puis candidat, jamais publication sur la seule distance",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q14.3",
+    "Audit": "A14",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Position NaN interne, infinie, hors limites, axes inversés ou hors zone",
+    "Action ou variations": "Tester indépendamment",
+    "Résultat exigé": "Rejet avant projection",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q14.4",
+    "Audit": "A14",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Segment de longueur nulle, saut 500 m en 10 s, intersection",
+    "Action ou variations": "Tester indépendamment",
+    "Résultat exigé": "Segment ignoré, saut rejeté, plusieurs occurrences conservées",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q15.1",
+    "Audit": "A15",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "TBM Sauternes 1778 et 7245",
+    "Action ou variations": "Chercher par nom",
+    "Résultat exigé": "Deux sites distincts sans fusion automatique",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q15.2",
+    "Audit": "A15",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "TCL 84:0:b583091d8e arrêt 11439 répété",
+    "Action ou variations": "Choisir seconde occurrence puis retirer la séquence",
+    "Résultat exigé": "Occurrence exacte conservée, ambiguïté si séquence non résolue",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q15.3",
+    "Audit": "A15",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Quai accessible et quai opposé sous même parent",
+    "Action ou variations": "Cibler le parent puis un quai précis",
+    "Résultat exigé": "Desserte filtrée par quai et sens, pas de report sur voisin incompatible",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q16.1",
+    "Audit": "A16",
+    "Gravité": "Critique",
+    "Niveau": "INT",
+    "Préconditions": "Lot sain puis 503, 403, 429, HTML 200, JSON invalide, timeout",
+    "Action ou variations": "Tester chaque faute puis succès vide",
+    "Résultat exigé": "Retrait immédiat, cause distincte, succès vide sans réutilisation, respecter Retry-After",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q16.2",
+    "Audit": "A16",
+    "Gravité": "Critique",
+    "Niveau": "INT",
+    "Préconditions": "Deux lignes dont une en échec",
+    "Action ou variations": "Actualiser seulement la ligne saine",
+    "Résultat exigé": "Horodatage indépendant, aucune fraîcheur transférée",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q16.3",
+    "Audit": "A16",
+    "Gravité": "Critique",
+    "Niveau": "INT",
+    "Préconditions": "Flux absolu complet puis disparition d’un ID, ensuite réapparition",
+    "Action ou variations": "Recevoir deux lots successifs",
+    "Résultat exigé": "Retrait sur absence, nouvelle observation à qualifier sans réutiliser le sens",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q17.1",
+    "Audit": "A17",
+    "Gravité": "Critique",
+    "Niveau": "UI",
+    "Préconditions": "Lot sain puis perte de connexion à +12 s",
+    "Action ou variations": "Avancer à +360 s",
+    "Résultat exigé": "Retrait dès perte de connexion y compris cartes et compteurs",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q17.2",
+    "Audit": "A17",
+    "Gravité": "Critique",
+    "Niveau": "UI",
+    "Préconditions": "Onglet caché avant échéance, retour après expiration",
+    "Action ou variations": "Inspecter première image visible, avant requête",
+    "Résultat exigé": "Aucune donnée expirée même transitoire",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q17.3",
+    "Audit": "A17",
+    "Gravité": "Critique",
+    "Niveau": "INT",
+    "Préconditions": "Horloge murale reculée ou suspendue",
+    "Action ou variations": "Rejouer une ancienne réponse et réveiller le navigateur",
+    "Résultat exigé": "Incertitude temporelle bloque, aucune extension de validité",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q18.1",
+    "Audit": "A18",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "TBM 9377, lot 0, 109 s calculées",
+    "Action ou variations": "Afficher les deux cartes",
+    "Résultat exigé": "Aucune étiquette réelle ni annonce d’approche pour cette extrapolation",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q18.2",
+    "Audit": "A18",
+    "Gravité": "Critique",
+    "Niveau": "UI",
+    "Préconditions": "Horaire à +20 s puis −1 s, sans donnée BT",
+    "Action ou variations": "Rendre sur les deux formats",
+    "Résultat exigé": "Théorique explicite puis retrait du départ passé, jamais « À l’approche »",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q18.3",
+    "Audit": "A18",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Prévision BT explicitement attestée puis estimation locale seule",
+    "Action ou variations": "Basculer la provenance",
+    "Résultat exigé": "Libellés distincts, estimation non validée masquée, aucun marqueur créé par prévision",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q19.1",
+    "Audit": "A19",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Deux courses à 89, 90 et 91 s d’écart",
+    "Action ou variations": "Varier écart indépendamment de l’identité",
+    "Résultat exigé": "Aucune suppression par proximité, une même occurrence liée reste unique par source",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q19.2",
+    "Audit": "A19",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "17 résultats dont 15 invalides classés en tête",
+    "Action ou variations": "Filtrer puis trier et plafonner à deux",
+    "Résultat exigé": "Les deux valides sont présents, ordre stable sur égalité",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q19.3",
+    "Audit": "A19",
+    "Gravité": "Élevée",
+    "Niveau": "UI",
+    "Préconditions": "GTFS seul puis GTFS avec lot BT incertain",
+    "Action ou variations": "Comparer les modèles et les badges",
+    "Résultat exigé": "Aucun ID véhicule synthétique, horaire isolé, aucun SVG ni statut de mouvement",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q20.1",
+    "Audit": "A20",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Trois catalogues livrés au 11 décembre 2026",
+    "Action ou variations": "Couper BT",
+    "Résultat exigé": "Horaires expirés signalés, jamais « aucun service » par défaut",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q20.2",
+    "Audit": "A20",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Version future, ancienne valide puis expirée",
+    "Action ou variations": "Traverser la date de bascule puis simuler échec import",
+    "Résultat exigé": "Activation à date prévue si valide, aucun prolongement de l’ancienne version expirée",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q20.3",
+    "Audit": "A20",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Empreinte invalide, schéma incomplet, mode retiré, liaison cassée",
+    "Action ou variations": "Tester chaque défaut à l’import",
+    "Résultat exigé": "Version rejetée ou périmètre explicitement bloqué, aucune activation partielle silencieuse",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q20.4",
+    "Audit": "A20",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Changement de version pendant un appel",
+    "Action ou variations": "Réponse r avant et après publication r+1",
+    "Résultat exigé": "Commit atomique, aucun mélange, invalidation des sélections non résolues",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q20.5",
+    "Audit": "A20",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Calendrier valide sans service actif puis catalogue incomplet",
+    "Action ou variations": "Comparer les sorties",
+    "Résultat exigé": "« Aucun départ prévu » seulement pour couverture complète et fenêtre connue, sinon indisponible",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q21.1",
+    "Audit": "A21",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "PKAUS B sens 0 service 39, 5 mai 2026 à 00:10 Paris",
+    "Action ou variations": "Calculer dans clients UTC, Paris, New York",
+    "Résultat exigé": "Même départ 00:30 Paris du 4 mai à 24:30, soit 22:30Z le 4 mai",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q21.2",
+    "Audit": "A21",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Europe/Paris, jours 29 mars et 25 octobre 2026",
+    "Action ou variations": "Convertir 03:30:00 selon midi local moins 12 h écoulées",
+    "Résultat exigé": "01:30Z en mars et 02:30Z en octobre, pas de décalage selon le client",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q21.3",
+    "Audit": "A21",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Service à 49:00 le 4 mai 2026",
+    "Action ou variations": "Rechercher le 6 mai à 00:50 Paris",
+    "Résultat exigé": "Départ à 01:00 Paris trouvé en J−2",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q22.1",
+    "Audit": "A22",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "calendar_dates seul avec ajout, puis suppression d’un service hebdomadaire",
+    "Action ou variations": "Calculer à date d’exception",
+    "Résultat exigé": "Ajout visible, retrait absent, bornes du service inclusives",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q22.2",
+    "Audit": "A22",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Deux courses au même horaire, une sans montée",
+    "Action ou variations": "Requête départ puis arrivée",
+    "Résultat exigé": "Filtrage selon droit de montée ou descente et champ horaire correct",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q22.3",
+    "Audit": "A22",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Horaires par fréquences non exactes et heure intermédiaire non fournie",
+    "Action ou variations": "Demander une heure exacte",
+    "Résultat exigé": "Aucun départ exact inventé, intervalle explicite seulement si justifié",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q23.1",
+    "Audit": "A23",
+    "Gravité": "Modérée",
+    "Niveau": "UI",
+    "Préconditions": "Sept points prouvés très proches, puis cycle de parcours",
+    "Action ou variations": "Comparer bureau et mobile et arbre accessible",
+    "Résultat exigé": "Groupe de sept fidèle, aucun mouvement fictif, branches séparées ou diagramme retiré",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q23.2",
+    "Audit": "A23",
+    "Gravité": "Modérée",
+    "Niveau": "UI",
+    "Préconditions": "T2C A et TBM A affichés comme tramways",
+    "Action ou variations": "Lire titres, flèches et descriptions accessibles",
+    "Résultat exigé": "Réseau exact, pas de libellé bus ou de sens non prouvé",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q24.1",
+    "Audit": "A24",
+    "Gravité": "Élevée",
+    "Niveau": "E2E",
+    "Préconditions": "Build statique sans relais puis proxy valide",
+    "Action ou variations": "GET réseau et ligne depuis chaque hébergement",
+    "Résultat exigé": "404 ou HTML signalé indisponible, contrôle positif sur vrai JSON de test",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q24.2",
+    "Audit": "A24",
+    "Gravité": "Élevée",
+    "Niveau": "E2E",
+    "Préconditions": "Service worker actif, préfixes standard et personnalisé",
+    "Action ou variations": "Succès puis échec réseau, redémarrage hors ligne",
+    "Résultat exigé": "Aucun point issu de Cache Storage, seul GTFS encore valide utilisable",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "Q24.3",
+    "Audit": "A24",
+    "Gravité": "Élevée",
+    "Niveau": "E2E",
+    "Préconditions": "API répond champ inconnu, puis champ critique renommé",
+    "Action ou variations": "Rejouer les deux versions",
+    "Résultat exigé": "Extension ignorée et journalisée, rupture de contrat bloque la capacité concernée",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B01",
+    "Audit": "A08",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "anonyme0, ID ServiceJourney, sans vehicle",
+    "Action ou variations": "Rejouer les 33 appels planifiés",
+    "Résultat exigé": "Aucun véhicule, aucune observation, aucun badge réel",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B02",
+    "Audit": "A08",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "anonyme1 au statut HTTP 404",
+    "Action ou variations": "Ouvrir un marqueur disparu",
+    "Résultat exigé": "Retrait, pas de réutilisation ni requête vers une autre source",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B03",
+    "Audit": "A08",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "Marqueur COMPUTED relié à un véhicule T2C",
+    "Action ou variations": "Présenter une date de moins de 5 s",
+    "Résultat exigé": "Aucun point réel, aucune progression physique",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B04",
+    "Audit": "A08",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Type de position absent, nouveau ou non documenté",
+    "Action ou variations": "Utiliser des coordonnées plausibles",
+    "Résultat exigé": "Quarantaine de position, aucune promotion implicite",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B05",
+    "Audit": "A08",
+    "Gravité": "Critique",
+    "Niveau": "INT",
+    "Préconditions": "Marqueur seul identifié par couleur, ligne et numéro",
+    "Action ou variations": "Demander une vue directionnelle",
+    "Résultat exigé": "Attendre le détail complet et son identité, rien à dessiner",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B06",
+    "Audit": "A07",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "20556, lot 0 puis 1",
+    "Action ou variations": "Conserver markerId et changer 38666 en 38656",
+    "Résultat exigé": "Retrait immédiat de T1, nouvelle validation séparée sur T2",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B07",
+    "Audit": "A12",
+    "Gravité": "Élevée",
+    "Niveau": "REJ",
+    "Préconditions": "20545 et 20865, lots 1 puis 2",
+    "Action ou variations": "Échanger les journeyRef sans changer la destination",
+    "Résultat exigé": "Clôturer les deux épisodes, aucune histoire héritée",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B08",
+    "Audit": "A12",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Même journeyRef et jour de service différent",
+    "Action ou variations": "Franchir minuit et comparer les clés",
+    "Résultat exigé": "Identités séparées, aucune fusion à la date civile",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B09",
+    "Audit": "A12",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Même course et même jour, changement de pathRef",
+    "Action ou variations": "Appliquer les points à la nouvelle variante",
+    "Résultat exigé": "Bloquer jusqu’à forme cohérente, anciennes abscisses invalidées",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B10",
+    "Audit": "A11",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "20531, plusieurs trames à recordedAt constant",
+    "Action ou variations": "Faire progresser at uniquement",
+    "Résultat exigé": "Aucun renouvellement, une seule mesure par instant et position",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B11",
+    "Audit": "A11",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "51558 lot 0, updatedAt plus récent",
+    "Action ou variations": "Recalculer l’âge sur les deux dates",
+    "Résultat exigé": "Seul recordedAt date la position publiée, type calculé toujours exclu",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B12",
+    "Audit": "A11",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "position.recordedAt absent, lastSeenAt récent",
+    "Action ou variations": "Activer voie A seule",
+    "Résultat exigé": "Blocage, aucune substitution par since, at ou updatedAt",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B13",
+    "Audit": "A11",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Même instant en Z et en +01:00",
+    "Action ou variations": "Inclure nanosecondes et zone entre crochets sur since",
+    "Résultat exigé": "Comparaison par instant à précision maîtrisée, aucune fraîcheur dérivée de since",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B14",
+    "Audit": "A11",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "9370 lot 0 GPS, environ 517 s",
+    "Action ou variations": "Réception d’une trame récente",
+    "Résultat exigé": "Point masqué, aucun rajeunissement",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B15",
+    "Audit": "A14",
+    "Gravité": "Élevée",
+    "Niveau": "REJ",
+    "Préconditions": "9392, deux derniers points WS du suivi",
+    "Action ou variations": "Appliquer plafond 20 m/s",
+    "Résultat exigé": "Saut de 5,49 km en 25 s rejeté, épisode suspendu",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B16",
+    "Audit": "A14",
+    "Gravité": "Élevée",
+    "Niveau": "REJ",
+    "Préconditions": "Trajectoire T2C 51532 calée sur la forme",
+    "Action ou variations": "Mesurer écart proche de zéro",
+    "Résultat exigé": "Aucun gain de confiance GPS sur point calculé",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B17",
+    "Audit": "A14",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Tracé version inconnue ou coordonnées et distances incompatibles",
+    "Action ou variations": "Tenter projection",
+    "Résultat exigé": "Aucune position directionnelle, ne pas utiliser une corde de secours",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B18",
+    "Audit": "A10",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "bearing nul ou égal à zéro, sens inconnu",
+    "Action ou variations": "Retourner le cap dans un virage",
+    "Résultat exigé": "Aucune inférence commerciale depuis le cap",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B19",
+    "Audit": "A10",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Deux réseaux utilisent OUTBOUND avec codages GTFS inversés",
+    "Action ou variations": "Permuter les libellés de direction",
+    "Résultat exigé": "Conserver les liaisons contrôlées par parcours, aucun mapping global 0 ou 1",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B20",
+    "Audit": "A13",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Destination absente, séquence de calls partielle",
+    "Action ou variations": "Lire le dernier libellé visible",
+    "Résultat exigé": "Aucune invention de terminus ni de branche",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B21",
+    "Audit": "A13",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "20531, lot 1, appels tous passés",
+    "Action ou variations": "Position récente et destination présente",
+    "Résultat exigé": "Aucun passage futur, aucun point pour l’arrêt passé",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B22",
+    "Audit": "A13",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Deux occurrences du même stopRef sur une boucle",
+    "Action ou variations": "Retirer stopOrder du tableau de quai",
+    "Résultat exigé": "Refuser la jointure véhicule si occurrence ambiguë",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B23",
+    "Audit": "A13",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "Événement SKIPPED, NO_PICKUP ou conflit d’alerte",
+    "Action ou variations": "Demander un départ et une arrivée séparément",
+    "Résultat exigé": "Aucune montée interdite, vérifier séparément le droit de descente",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B24",
+    "Audit": "A13",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "atStop vrai sans quai identifié",
+    "Action ou variations": "Demander une annonce sur le quai voisin",
+    "Résultat exigé": "Aucune annonce à quai par proximité",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B25",
+    "Audit": "A15",
+    "Gravité": "Élevée",
+    "Niveau": "REJ",
+    "Préconditions": "MACU sans MACUA dans la zone observée",
+    "Action ou variations": "Chercher les quais par nom Maison de la Culture",
+    "Résultat exigé": "Ne pas associer les quais bus au tram sur le seul nom",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B26",
+    "Audit": "A18",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "Premier tableau TCL 32119",
+    "Action ou variations": "Comparer huit entrées",
+    "Résultat exigé": "5 déclarées temps réel dont 2 suivies, 3 horaires seuls, aucun point créé par le tableau",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B27",
+    "Audit": "A18",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "Premier tableau TBM 4585",
+    "Action ou variations": "Séparer ligne A et F",
+    "Résultat exigé": "6 entrées A dont 5 prévisions et 2 suivies, aucune confusion avec F",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B28",
+    "Audit": "A18",
+    "Gravité": "Critique",
+    "Niveau": "REJ",
+    "Préconditions": "Premier tableau T2C UCACA",
+    "Action ou variations": "Traiter les quatre départs A",
+    "Résultat exigé": "1 prévision déclarée et 3 horaires seuls, aucun point réel",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B29",
+    "Audit": "A18",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "SCHEDULED avec realtime vrai et expectedTime",
+    "Action ou variations": "Retirer successivement chaque preuve",
+    "Résultat exigé": "Statut seul insuffisant, séparer heure prévue et heure planifiée",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B30",
+    "Audit": "A18",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "realtime vrai, tracked faux et journeyId absent",
+    "Action ou variations": "Requête sur quai exact, contrat prévision validé",
+    "Résultat exigé": "Prévision BT autonome possible, jamais de marqueur associé",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B31",
+    "Audit": "A18",
+    "Gravité": "Critique",
+    "Niveau": "DOM",
+    "Préconditions": "expectedArrivalTime distinct de expectedTime",
+    "Action ou variations": "Alterner mode arrivées et départs",
+    "Résultat exigé": "Ne pas annoncer un départ comme heure d’arrivée",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B32",
+    "Audit": "A19",
+    "Gravité": "Élevée",
+    "Niveau": "REJ",
+    "Préconditions": "9446, premier tableau et troisième détail",
+    "Action ou variations": "Comparer 22:55:23 et 22:55:48",
+    "Résultat exigé": "Conserver deux versions sourcées, pas de moyenne ni doublon",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B33",
+    "Audit": "A19",
+    "Gravité": "Élevée",
+    "Niveau": "DOM",
+    "Préconditions": "Deux départs même ligne et même destination, même minute",
+    "Action ou variations": "Aucun identifiant de course fiable",
+    "Résultat exigé": "Pas de fusion arbitraire, aucune jointure avec le véhicule le plus proche",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B34",
+    "Audit": "A05",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "WebSocket ouvert, perte puis reconnexion",
+    "Action ou variations": "Injecter retards et messages du précédent abonnement",
+    "Résultat exigé": "Nouvelle génération, état vide jusqu’à resynchronisation",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B35",
+    "Audit": "A05",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Abonnement de carte modifié, ancien seq tardif",
+    "Action ou variations": "Croiser upsert et remove de périmètres différents",
+    "Résultat exigé": "Aucune résurrection, distinguer retrait de vue et fin de service",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B36",
+    "Audit": "A09",
+    "Gravité": "Élevée",
+    "Niveau": "INT",
+    "Préconditions": "Trame partielle sans journey puis détail explicitement retiré",
+    "Action ou variations": "Utiliser le contrat de présence et d’expiration",
+    "Résultat exigé": "Pas de renouvellement par absence, retrait immédiat sur révocation",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B37",
+    "Audit": "A16",
+    "Gravité": "Critique",
+    "Niveau": "INT",
+    "Préconditions": "Flux de points indisponible, tableau indépendant encore qualifié",
+    "Action ou variations": "Couper un seul canal",
+    "Résultat exigé": "Points retirés, prévision autonome conservée jusqu’à son échéance propre",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B38",
+    "Audit": "A17",
+    "Gravité": "Critique",
+    "Niveau": "INT",
+    "Préconditions": "Tableau de quai inchangé, horloge avancée",
+    "Action ou variations": "Répéter le même at puis franchir la limite",
+    "Résultat exigé": "Retrait à échéance, aucun renouvellement par copie locale",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B39",
+    "Audit": "A23",
+    "Gravité": "Modérée",
+    "Niveau": "UI",
+    "Préconditions": "Point calculé, point GPS rejeté, prévision et théorique",
+    "Action ou variations": "Comparer mobile, bureau et lecteur d’écran",
+    "Résultat exigé": "Zéro pastille réelle, provenance exacte et horodatage contextualisé",
+    "Statut": "À exécuter"
+  },
+  {
+    "Test": "B40",
+    "Audit": "A24",
+    "Gravité": "Élevée",
+    "Niveau": "E2E",
+    "Préconditions": "Accès WS ou relais non autorisé, 401, 403 ou 429",
+    "Action ou variations": "Tester séparément chaque refus",
+    "Résultat exigé": "Aucun contournement, aucun fournisseur de remplacement, repli GTFS valide seulement",
+    "Statut": "À exécuter"
+  }
+]

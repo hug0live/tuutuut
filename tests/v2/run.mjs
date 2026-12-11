@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { pathToFileURL } from 'node:url'
+import { cases, checks, cities, read, capture, lab } from './lab.mjs'
+import './observations.mjs'
+import './catalogues.mjs'
+import './probes.mjs'
+import { vectors, execute, positive } from './contracts.mjs'
+import './bus-tracker.mjs'
+
+process.env.TZ = 'Europe/Paris'
+const matrix = read('matrice.json')
+const ids = matrix.map((r) => r.Test)
+assert.equal(ids.length, 120)
+assert.equal(new Set(ids).size, 120)
+assert.equal(new Set(matrix.slice(0, 80).map((r) => r.Audit)).size, 24)
+assert.deepEqual(
+  ids.slice(80),
+  Array.from({ length: 40 }, (_, i) => 'B' + String(i + 1).padStart(2, '0')),
+)
+const args = process.argv.slice(2)
+const selected = args.filter((x) => ids.includes(x))
+for (const arg of args)
+  assert(ids.includes(arg) || ['--json', '--markdown'].includes(arg), 'Argument inconnu ' + arg)
+for (const [file, hash] of Object.entries(read('empreintes.json'))) {
+  const bytes = readFileSync(new URL(file, import.meta.url))
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), hash, file)
+}
+
+const browserIds =
+  'Q01.1 Q01.2 Q01.3 Q02.1 Q03.1 Q04.1 Q04.2 Q05.1 Q05.2 Q05.3 Q16.1 Q16.2 Q17.1 Q17.2 Q17.3 Q18.1 Q18.2 Q23.1 Q23.2 Q24.2 B39'.split(
+    ' ',
+  )
+const wanted = (id) => !selected.length || selected.includes(id)
+const registered = new Set([...cases.keys(), ...browserIds, ...vectors.keys()])
+assert.deepEqual(registered, new Set(ids), 'couverture de la matrice')
+assert(browserIds.every((id) => !cases.has(id)))
+let browser = {}
+if (browserIds.some(wanted)) {
+  browser = JSON.parse(
+    execFileSync('python3', ['-B', 'tests/v2/launch.py'], { encoding: 'utf8', timeout: 180000 }),
+  )
+  assert.deepEqual(new Set(Object.keys(browser)), new Set(browserIds))
+}
+
+const driver = process.env.TUUTUUT_V2_DRIVER
+  ? await import(pathToFileURL(process.env.TUUTUUT_V2_DRIVER))
+  : null
+if (driver) {
+  const ctrl = checks()
+  await execute(
+    driver,
+    cities.map((city) => ({ city, events: positive })),
+    ctrl.equal,
+  )
+  assert.deepEqual(ctrl.failures, [], 'témoin positif R14')
+}
+
+const results = []
+for (const row of matrix.filter((r) => wanted(r.Test))) {
+  const id = row.Test
+  const legacy = cases.get(id),
+    contract = vectors.get(id)
+  const r = checks()
+  if (legacy) await legacy.run(r.equal)
+  if (legacy || browser[id]) assert((browser[id] ?? r).count > 0, id + ' sans assertion')
+  const current = browser[id] ?? r
+  if (id === 'Q18.1') {
+    // Prouver l'origine et l'ordre des cartes au temps du lot, avant le poll UI.
+    const l = lab('tbm')
+    l.setLot(0)
+    const stop = capture.tbm.selections[0].id
+    const vehicles = await l.adapter.getRealtimeVehicles('59', '0', stop)
+    const cards = await l.adapter.getRealtimePassages(stop, [
+      { lineId: '59', directionId: '0', anchorStopId: stop, vehicles },
+    ])
+    const local = cards.find((x) => x.vehicleId === '9377')
+    if (local) {
+      assert.equal(local.secondsAway, 109)
+      r.equal('9377 à 109 s', local.sourceType === 'REALTIME', false)
+      current.failures.push(...r.failures)
+      current.count += r.count
+    }
+  }
+  // Exécuter également les oracles sans pilote. Une réponse vide doit échouer
+  // sur chaque champ, même pour les oracles négatifs (zéro, false, null).
+  const sensitivity = checks()
+  if (contract) {
+    await execute({ open: () => ({ step: () => ({}) }) }, contract.series, sensitivity.equal)
+    assert(
+      sensitivity.count > 0 && sensitivity.count === sensitivity.failures.length,
+      id + ' oracle inopérant',
+    )
+  }
+  const port = checks()
+  if (contract && driver) await execute(driver, contract.series, port.equal)
+  const failures = [...current.failures, ...port.failures]
+  const missing = contract && !driver ? contract.capability : null
+  const status = failures.length ? 'ÉCHEC' : missing ? 'FUTUR' : 'OK'
+  const level = legacy?.level ?? (browser[id] ? 'Chromium' : 'Contrat')
+  results.push({
+    id,
+    level,
+    status,
+    count: current.count + port.count,
+    failures,
+    missing,
+    vectors: contract?.series.length ?? 0,
+    contractChecks: sensitivity.count,
+  })
+}
+const totals = Object.fromEntries(
+  ['OK', 'ÉCHEC', 'FUTUR'].map((k) => [k, results.filter((x) => x.status === k).length]),
+)
+const summary =
+  results.length +
+  ' scénarios · ' +
+  totals.OK +
+  ' réussis · ' +
+  totals.ÉCHEC +
+  ' en échec · ' +
+  totals.FUTUR +
+  ' à valider sur la future architecture'
+const compact = (x) => JSON.stringify(x).replaceAll('|', '&#124;').replaceAll('\n', ' ').slice(0, 110)
+const message = (r) => {
+  const f = r.failures[0]
+  return f
+    ? f.label + ' → ' + compact(f.actual) + ' (attendu ' + compact(f.expected) + ')'
+    : r.missing
+      ? 'Interface requise pour ' + r.missing
+      : 'Conforme sur le périmètre exécuté'
+}
+if (args.includes('--json')) console.log(JSON.stringify({ totals, results }, null, 2))
+else if (args.includes('--markdown')) {
+  console.log('# Résultats de la recette v2\n\n' + summary + '\n')
+  console.log(
+    'Moteur de référence `3e6005126b59d014f8542df6b054e08a630e4907`. Voir le [protocole](README.md) et les [oracles complets](../../tests/v2/matrice.json). La colonne « Port » indique la capacité sans pilote et le nombre de contrôles qui en dépendent, même si une sonde actuelle démontre déjà une violation. Le nombre de contrôles exclut les vérifications de fixtures. Seul le premier écart est reproduit ici. Le format JSON en donne la liste exhaustive.\n',
+  )
+  console.log('| ID | Niveau | État | Écarts / contrôles | Port | Observation |\n|---|---|---|---:|---|---|')
+  for (const r of results)
+    console.log(
+      '| ' +
+        [
+          r.id,
+          r.level,
+          r.status,
+          r.failures.length + ' / ' + r.count,
+          r.missing ? r.missing + ' (' + r.contractChecks + ')' : '—',
+          message(r),
+        ].join(' | ') +
+        ' |',
+    )
+} else {
+  for (const r of results) console.log(r.id, r.level, r.status, message(r))
+  console.log(summary)
+}
+if (totals.ÉCHEC || totals.FUTUR) process.exitCode = 1

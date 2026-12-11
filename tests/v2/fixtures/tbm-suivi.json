@@ -1,0 +1,152 @@
+[
+  {
+    "at": "2026-12-11T21:35:20.197451904Z",
+    "id": "TBM::VehicleTracking:ineo-tramx1829",
+    "lineId": 42,
+    "direction": "OUTBOUND",
+    "destination": "Le Haillan Rostand",
+    "position": {
+      "latitude": 44.83161926269531,
+      "longitude": -0.5980263352394104,
+      "bearing": 247,
+      "atStop": true,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:34:44+01:00"
+    },
+    "pathRef": "TBM:RoutePath:bordeaux:277",
+    "networkId": 4,
+    "journeyRef": "TBM:ServiceJourney:56070926-2027_HIVER-TR_A410-Jeu-Ven-38",
+    "vehicle": {
+      "id": 9392,
+      "number": "1829",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 402"
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:35:28.228251953Z",
+    "id": "TBM::VehicleTracking:ineo-tramx1829",
+    "lineId": 42,
+    "direction": "OUTBOUND",
+    "destination": "Le Haillan Rostand",
+    "position": {
+      "latitude": 44.831180572509766,
+      "longitude": -0.599568784236908,
+      "bearing": 257,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:34:59+01:00"
+    },
+    "pathRef": "TBM:RoutePath:bordeaux:277",
+    "networkId": 4,
+    "journeyRef": "TBM:ServiceJourney:56070926-2027_HIVER-TR_A410-Jeu-Ven-38",
+    "vehicle": {
+      "id": 9392,
+      "number": "1829",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 402"
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:35:58.22014209Z",
+    "id": "TBM::VehicleTracking:ineo-tramx1829",
+    "lineId": 42,
+    "direction": "OUTBOUND",
+    "destination": "Le Haillan Rostand",
+    "position": {
+      "latitude": 44.83065414428711,
+      "longitude": -0.6019414067268372,
+      "bearing": 247,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:35:39+01:00"
+    },
+    "pathRef": "TBM:RoutePath:bordeaux:277",
+    "networkId": 4,
+    "journeyRef": "TBM:ServiceJourney:56070926-2027_HIVER-TR_A410-Jeu-Ven-38",
+    "vehicle": {
+      "id": 9392,
+      "number": "1829",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 402"
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:36:28.239719971Z",
+    "id": "TBM::VehicleTracking:ineo-tramx1829",
+    "lineId": 42,
+    "direction": "OUTBOUND",
+    "destination": "Le Haillan Rostand",
+    "position": {
+      "latitude": 44.830257415771484,
+      "longitude": -0.603866457939148,
+      "bearing": 264,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:35:59+01:00"
+    },
+    "pathRef": "TBM:RoutePath:bordeaux:277",
+    "networkId": 4,
+    "journeyRef": "TBM:ServiceJourney:56070926-2027_HIVER-TR_A410-Jeu-Ven-38",
+    "vehicle": {
+      "id": 9392,
+      "number": "1829",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 402"
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:36:58.254215088Z",
+    "id": "TBM::VehicleTracking:ineo-tramx1829",
+    "lineId": 42,
+    "direction": "OUTBOUND",
+    "destination": "Le Haillan Rostand",
+    "position": {
+      "latitude": 44.830257415771484,
+      "longitude": -0.6049051284790039,
+      "bearing": 264,
+      "atStop": true,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:36:34+01:00"
+    },
+    "pathRef": "TBM:RoutePath:bordeaux:277",
+    "networkId": 4,
+    "journeyRef": "TBM:ServiceJourney:56070926-2027_HIVER-TR_A410-Jeu-Ven-38",
+    "vehicle": {
+      "id": 9392,
+      "number": "1829",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 402"
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:37:28.264125Z",
+    "id": "TBM::VehicleTracking:ineo-tramx1829",
+    "lineId": 42,
+    "direction": "OUTBOUND",
+    "destination": "Le Haillan Rostand",
+    "position": {
+      "latitude": 44.86369705200195,
+      "longitude": -0.6561105847358704,
+      "bearing": 0,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:36:59+01:00"
+    },
+    "pathRef": "TBM:RoutePath:bordeaux:277",
+    "networkId": 4,
+    "journeyRef": "TBM:ServiceJourney:56070926-2027_HIVER-TR_A410-Jeu-Ven-38",
+    "vehicle": {
+      "id": 9392,
+      "number": "1829",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 402"
+    },
+    "serviceDate": "2026-12-11"
+  }
+]

@@ -1,0 +1,208 @@
+{
+  "t": 1797025093.0244703,
+  "event": {
+    "type": "update",
+    "at": "2026-12-11T21:38:12.768690918Z",
+    "stopDepartures": {
+      "ref": "TBM:StopPoint:4585",
+      "direction": "departures",
+      "departures": {
+        "stop": {
+          "ref": "TBM:StopArea:TCDELM1",
+          "name": "Stade Chaban Delmas",
+          "latitude": 44.831604,
+          "longitude": -0.597899,
+          "mode": "TRAMWAY",
+          "arrivals": false,
+          "networkId": 4,
+          "networkIds": [
+            4
+          ],
+          "stopPoints": [
+            {
+              "ref": "TBM:StopPoint:4585",
+              "latitude": 44.831604,
+              "longitude": -0.597899,
+              "mode": "TRAMWAY",
+              "wheelchairBoarding": true
+            }
+          ]
+        },
+        "stopPointRef": "TBM:StopPoint:4585",
+        "departures": [
+          {
+            "stopRef": "TBM:StopPoint:4585",
+            "stopName": "Stade Chaban Delmas",
+            "aimedTime": "2026-12-11T22:44:16+01:00",
+            "expectedTime": "2026-12-11T22:45:45+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Mérignac Aéroport",
+            "tracked": true,
+            "atStop": false,
+            "journeyId": "TBM::VehicleTracking:ineo-tramx1828",
+            "lineId": 23275,
+            "lineNetworkId": 4
+          },
+          {
+            "stopRef": "TBM:StopPoint:4585",
+            "stopName": "Stade Chaban Delmas",
+            "aimedTime": "2026-12-11T22:54:34+01:00",
+            "expectedTime": "2026-12-11T22:55:23+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Le Haillan Rostand",
+            "tracked": true,
+            "atStop": false,
+            "journeyId": "TBM::VehicleTracking:ineo-tramx2520",
+            "lineId": 42,
+            "lineNetworkId": 4
+          },
+          {
+            "stopRef": "TBM:StopPoint:4585",
+            "stopName": "Stade Chaban Delmas",
+            "aimedTime": "2026-12-11T23:04:16+01:00",
+            "expectedTime": "2026-12-11T23:04:29+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Mérignac Aéroport",
+            "tracked": true,
+            "atStop": false,
+            "journeyId": "TBM::VehicleTracking:ineo-tramx1311",
+            "lineId": 23275,
+            "lineNetworkId": 4
+          },
+          {
+            "stopRef": "TBM:StopPoint:4585",
+            "stopName": "Stade Chaban Delmas",
+            "aimedTime": "2026-12-11T23:14:34+01:00",
+            "expectedTime": "2026-12-11T23:14:36+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Le Haillan Rostand",
+            "tracked": true,
+            "atStop": false,
+            "journeyId": "TBM::VehicleTracking:ineo-tramx1304",
+            "lineId": 42,
+            "lineNetworkId": 4
+          },
+          {
+            "stopRef": "TBM:StopPoint:4585",
+            "stopName": "Stade Chaban Delmas",
+            "aimedTime": "2026-12-11T23:24:16+01:00",
+            "expectedTime": "2026-12-11T23:24:16+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Mérignac Aéroport",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 23275,
+            "lineNetworkId": 4
+          },
+          {
+            "stopRef": "TBM:StopPoint:4585",
+            "stopName": "Stade Chaban Delmas",
+            "aimedTime": "2026-12-11T23:34:34+01:00",
+            "expectedTime": "2026-12-11T23:34:34+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Le Haillan Rostand",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 42,
+            "lineNetworkId": 4
+          },
+          {
+            "stopRef": "TBM:StopPoint:4585",
+            "stopName": "Stade Chaban Delmas",
+            "aimedTime": "2026-12-11T23:44:16+01:00",
+            "expectedTime": "2026-12-11T23:44:16+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Mérignac Aéroport",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 23275,
+            "lineNetworkId": 4
+          },
+          {
+            "stopRef": "TBM:StopPoint:4585",
+            "stopName": "Stade Chaban Delmas",
+            "aimedTime": "2026-12-11T23:54:34+01:00",
+            "expectedTime": "2026-12-11T23:54:34+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Le Haillan Rostand",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 42,
+            "lineNetworkId": 4
+          },
+          {
+            "stopRef": "TBM:StopPoint:4585",
+            "stopName": "Stade Chaban Delmas",
+            "aimedTime": "2026-12-12T00:04:16+01:00",
+            "expectedTime": "2026-12-12T00:04:16+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Mérignac Aéroport",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 23275,
+            "lineNetworkId": 4
+          },
+          {
+            "stopRef": "TBM:StopPoint:4585",
+            "stopName": "Stade Chaban Delmas",
+            "aimedTime": "2026-12-12T00:14:34+01:00",
+            "expectedTime": "2026-12-12T00:14:34+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Le Haillan Rostand",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 42,
+            "lineNetworkId": 4
+          },
+          {
+            "stopRef": "TBM:StopPoint:4585",
+            "stopName": "Stade Chaban Delmas",
+            "aimedTime": "2026-12-12T00:24:16+01:00",
+            "expectedTime": "2026-12-12T00:24:16+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Mérignac Aéroport",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 23275,
+            "lineNetworkId": 4
+          },
+          {
+            "stopRef": "TBM:StopPoint:4585",
+            "stopName": "Stade Chaban Delmas",
+            "aimedTime": "2026-12-12T00:34:34+01:00",
+            "callStatus": "SCHEDULED",
+            "origin": false,
+            "destination": "Le Haillan Rostand",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 42,
+            "lineNetworkId": 4
+          }
+        ],
+        "at": "2026-12-11T21:38:12.763309082Z"
+      }
+    }
+  }
+}

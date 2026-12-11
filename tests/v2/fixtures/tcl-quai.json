@@ -1,0 +1,168 @@
+{
+  "t": 1797025093.2052917,
+  "event": {
+    "type": "update",
+    "at": "2026-12-11T21:38:12.959194092Z",
+    "stopDepartures": {
+      "ref": "TCL:StopPoint:32119",
+      "direction": "departures",
+      "departures": {
+        "stop": {
+          "ref": "TCL:StopArea:S5420",
+          "name": "Part-Dieu Auditorium",
+          "latitude": 45.761205999999994,
+          "longitude": 4.853375,
+          "mode": "TRAMWAY",
+          "arrivals": false,
+          "networkId": 91,
+          "networkIds": [
+            91
+          ],
+          "stopPoints": [
+            {
+              "ref": "TCL:StopPoint:32118",
+              "latitude": 45.760654,
+              "longitude": 4.853826,
+              "mode": "TRAMWAY",
+              "wheelchairBoarding": true
+            },
+            {
+              "ref": "TCL:StopPoint:32119",
+              "latitude": 45.760761,
+              "longitude": 4.853807,
+              "mode": "TRAMWAY",
+              "wheelchairBoarding": true
+            },
+            {
+              "ref": "TCL:StopPoint:47986",
+              "latitude": 45.762203,
+              "longitude": 4.852492,
+              "mode": "BUS",
+              "wheelchairBoarding": true
+            }
+          ]
+        },
+        "stopPointRef": "TCL:StopPoint:32119",
+        "departures": [
+          {
+            "stopRef": "TCL:StopPoint:32119",
+            "stopName": "Part-Dieu Auditorium",
+            "wheelchairAccessible": true,
+            "aimedTime": "2026-12-11T22:44:35+01:00",
+            "expectedTime": "2026-12-11T22:45:17+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Debourg",
+            "tracked": true,
+            "atStop": false,
+            "journeyId": "TCL:RD_LYON:VehicleTracking:RD_LYONx869",
+            "lineId": 38666,
+            "lineNetworkId": 91
+          },
+          {
+            "stopRef": "TCL:StopPoint:32119",
+            "stopName": "Part-Dieu Auditorium",
+            "wheelchairAccessible": true,
+            "aimedTime": "2026-12-11T23:00:05+01:00",
+            "expectedTime": "2026-12-11T22:57:08+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Debourg",
+            "tracked": true,
+            "atStop": false,
+            "journeyId": "TCL:RD_LYON:VehicleTracking:RD_LYONx863",
+            "lineId": 38666,
+            "lineNetworkId": 91
+          },
+          {
+            "stopRef": "TCL:StopPoint:32119",
+            "stopName": "Part-Dieu Auditorium",
+            "wheelchairAccessible": true,
+            "aimedTime": "2026-12-11T23:15:35+01:00",
+            "expectedTime": "2026-12-11T23:26:04+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Debourg",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 38666,
+            "lineNetworkId": 91
+          },
+          {
+            "stopRef": "TCL:StopPoint:32119",
+            "stopName": "Part-Dieu Auditorium",
+            "wheelchairAccessible": true,
+            "aimedTime": "2026-12-11T23:31:05+01:00",
+            "expectedTime": "2026-12-11T23:28:13+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Debourg",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 38666,
+            "lineNetworkId": 91
+          },
+          {
+            "stopRef": "TCL:StopPoint:32119",
+            "stopName": "Part-Dieu Auditorium",
+            "wheelchairAccessible": true,
+            "aimedTime": "2026-12-11T23:46:35+01:00",
+            "expectedTime": "2026-12-11T23:45:05+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "destination": "Debourg",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 38666,
+            "lineNetworkId": 91
+          },
+          {
+            "stopRef": "TCL:StopPoint:32119",
+            "stopName": "Part-Dieu Auditorium",
+            "wheelchairAccessible": true,
+            "aimedTime": "2026-12-12T00:02:05+01:00",
+            "callStatus": "SCHEDULED",
+            "origin": false,
+            "destination": "Debourg",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 38666,
+            "lineNetworkId": 91
+          },
+          {
+            "stopRef": "TCL:StopPoint:32119",
+            "stopName": "Part-Dieu Auditorium",
+            "wheelchairAccessible": true,
+            "aimedTime": "2026-12-12T00:16:35+01:00",
+            "callStatus": "SCHEDULED",
+            "origin": false,
+            "destination": "Debourg",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 38666,
+            "lineNetworkId": 91
+          },
+          {
+            "stopRef": "TCL:StopPoint:32119",
+            "stopName": "Part-Dieu Auditorium",
+            "wheelchairAccessible": true,
+            "aimedTime": "2026-12-12T00:31:05+01:00",
+            "callStatus": "SCHEDULED",
+            "origin": false,
+            "destination": "Debourg",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 38666,
+            "lineNetworkId": 91
+          }
+        ],
+        "at": "2026-12-11T21:38:12.940262939Z"
+      }
+    }
+  }
+}

@@ -1,0 +1,407 @@
+[
+  {
+    "at": "2026-12-11T21:35:31.721150879Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.76375961303711,
+      "longitude": 4.858335018157959,
+      "bearing": 268,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:34:40+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:35:32.234580078Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.76375961303711,
+      "longitude": 4.858335018157959,
+      "bearing": 268,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:34:40+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:35:42.26448291Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.76375961303711,
+      "longitude": 4.858335018157959,
+      "bearing": 268,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:34:40+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:35:52.215283936Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.76375961303711,
+      "longitude": 4.858335018157959,
+      "bearing": 268,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:34:40+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:36:02.244562988Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.76375961303711,
+      "longitude": 4.858335018157959,
+      "bearing": 268,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:34:40+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:36:12.244544922Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.761959075927734,
+      "longitude": 4.8578081130981445,
+      "bearing": 171,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:35:37+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:36:22.214456055Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.761959075927734,
+      "longitude": 4.8578081130981445,
+      "bearing": 171,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:35:37+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:36:32.268909912Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.761959075927734,
+      "longitude": 4.8578081130981445,
+      "bearing": 171,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:35:37+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:36:42.253345947Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.761959075927734,
+      "longitude": 4.8578081130981445,
+      "bearing": 171,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:35:37+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:36:52.567469971Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.761959075927734,
+      "longitude": 4.8578081130981445,
+      "bearing": 171,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:35:37+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:37:02.26162793Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.761959075927734,
+      "longitude": 4.8578081130981445,
+      "bearing": 171,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:35:37+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:37:12.279999023Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.7618293762207,
+      "longitude": 4.857840061187744,
+      "bearing": 171,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:36:39+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:37:22.259866943Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.7618293762207,
+      "longitude": 4.857840061187744,
+      "bearing": 171,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:36:39+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:37:32.270358887Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.7618293762207,
+      "longitude": 4.857840061187744,
+      "bearing": 171,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:36:39+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:37:42.271312012Z",
+    "id": "TCL:RD_LYON:VehicleTracking:RD_LYONx819",
+    "lineId": 38666,
+    "direction": "INBOUND",
+    "destination": "Debourg",
+    "position": {
+      "latitude": 45.7618293762207,
+      "longitude": 4.857840061187744,
+      "bearing": 171,
+      "atStop": false,
+      "type": "GPS",
+      "recordedAt": "2026-12-11T22:36:39+01:00"
+    },
+    "pathRef": "TCL:RoutePath:tcl:shp_0_49",
+    "networkId": 91,
+    "journeyRef": "TCL:ServiceJourney:520_T1A-080AM_02202020",
+    "vehicle": {
+      "id": 20531,
+      "number": "819",
+      "type": "TRAMWAY",
+      "designation": "Alstom Citadis 302",
+      "airConditioning": "PRESENT",
+      "usbPorts": false
+    },
+    "serviceDate": "2026-12-11"
+  }
+]

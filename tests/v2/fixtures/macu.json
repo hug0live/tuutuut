@@ -1,0 +1,50 @@
+{
+  "ref": "T2C:StopArea:MACU",
+  "name": "Clermont-Ferrand Maison de la Culture",
+  "latitude": 45.7711085,
+  "longitude": 3.0845005,
+  "lineRefs": [
+    "T2C:Line:L45",
+    "T2C:Line:L46"
+  ],
+  "mode": "BUS",
+  "networkId": 101,
+  "stopPoints": [
+    {
+      "ref": "T2C:StopPoint:MACUB",
+      "name": "Maison de la Culture",
+      "latitude": 45.771164,
+      "longitude": 3.084366,
+      "mode": "BUS",
+      "wheelchairBoarding": true,
+      "lines": [
+        {
+          "id": 24208,
+          "networkId": 101
+        },
+        {
+          "id": 24178,
+          "networkId": 101
+        }
+      ]
+    },
+    {
+      "ref": "T2C:StopPoint:MACUS",
+      "name": "Maison de la Culture",
+      "latitude": 45.771053,
+      "longitude": 3.084635,
+      "mode": "BUS",
+      "wheelchairBoarding": true,
+      "lines": [
+        {
+          "id": 24208,
+          "networkId": 101
+        },
+        {
+          "id": 24178,
+          "networkId": 101
+        }
+      ]
+    }
+  ]
+}

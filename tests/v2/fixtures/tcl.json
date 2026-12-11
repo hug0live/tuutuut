@@ -1,0 +1,927 @@
+{
+  "network": {
+    "url": "networks/91?withDetails=true",
+    "status": 200,
+    "date": "Fri, 11 Dec 2026 20:56:33 GMT",
+    "ms": 1797022593876,
+    "data": {
+      "id": 91,
+      "ref": "TCL",
+      "name": "TCL",
+      "authority": "SYTRAL – Métropole de Lyon",
+      "countryCode": "FR",
+      "timezone": "Europe/Paris",
+      "logoHref": "https://storage.googleapis.com/bus-tracker-assets/networks/default/tcl.svg",
+      "darkModeLogoHref": "https://storage.googleapis.com/bus-tracker-assets/networks/dark/tcl.svg",
+      "color": "000000",
+      "textColor": null,
+      "hasVehiclesFeature": true,
+      "regionId": 4,
+      "embedMapCenter": [
+        4.848397396342307,
+        45.75723684776159,
+        10
+      ],
+      "featuredOrder": 1,
+      "operators": [
+        {
+          "id": 20,
+          "ref": "TCL_RLY",
+          "name": "RATP Dev Lyon",
+          "logoHref": null,
+          "sortOrder": 1
+        },
+        {
+          "id": 59,
+          "ref": "TCL_RFL",
+          "name": "RATP Dev Navette Fluviale de Lyon",
+          "logoHref": null,
+          "sortOrder": 2
+        },
+        {
+          "id": 21,
+          "ref": "TCL_KBL",
+          "name": "Keolis Bus Lyon",
+          "logoHref": null,
+          "sortOrder": 3
+        },
+        {
+          "id": 40,
+          "ref": "TCL_KAP",
+          "name": "Keolis Autocars Planche",
+          "logoHref": null,
+          "sortOrder": 4
+        },
+        {
+          "id": 57,
+          "ref": "TCL_MAI",
+          "name": "Maisavia",
+          "logoHref": null,
+          "sortOrder": 5
+        },
+        {
+          "id": 22,
+          "ref": "TCL_CFA",
+          "name": "Cars Faure",
+          "logoHref": null,
+          "sortOrder": 6
+        },
+        {
+          "id": 58,
+          "ref": "TCL_TRA",
+          "name": "Transdev Rhône Alpes",
+          "logoHref": null,
+          "sortOrder": 7
+        },
+        {
+          "id": 23,
+          "ref": "TCL_TVB",
+          "name": "Transdev Villefranche Beaujolais",
+          "logoHref": null,
+          "sortOrder": 8
+        },
+        {
+          "id": 106,
+          "ref": "TCL_AVA",
+          "name": "Autocars Vallée Azergues",
+          "logoHref": null,
+          "sortOrder": 9
+        },
+        {
+          "id": 166,
+          "ref": "TCL_CRO",
+          "name": "Les Courriers Rhodaniens",
+          "logoHref": null,
+          "sortOrder": 10
+        }
+      ],
+      "lines": [
+        {
+          "id": 18753,
+          "references": [
+            "TCL:Line:A"
+          ],
+          "number": "Métro A",
+          "girouetteNumber": "A",
+          "cartridgeHref": "https://storage.googleapis.com/bus-tracker-assets/line-cartridges/tcl/2025/A.svg",
+          "color": "E03389",
+          "textColor": "FFFFFF",
+          "type": "SUBWAY",
+          "sortOrder": 1,
+          "archivedAt": null,
+          "onlineMarkerCount": 6,
+          "onlineVehicleCount": 0
+        },
+        {
+          "id": 38666,
+          "references": [
+            "TCL:Line:T1"
+          ],
+          "number": "T1",
+          "girouetteNumber": null,
+          "cartridgeHref": "https://storage.googleapis.com/bus-tracker-assets/line-cartridges/tcl/2026/T1.svg",
+          "color": "004F9F",
+          "textColor": "FFFFFF",
+          "type": "TRAMWAY",
+          "sortOrder": 110,
+          "archivedAt": null,
+          "onlineMarkerCount": 10,
+          "onlineVehicleCount": 10
+        },
+        {
+          "id": 38656,
+          "references": [
+            "TCL:Line:T2"
+          ],
+          "number": "T2",
+          "girouetteNumber": null,
+          "cartridgeHref": "https://storage.googleapis.com/bus-tracker-assets/line-cartridges/tcl/2026/T2.svg",
+          "color": "6BA230",
+          "textColor": "FFFFFF",
+          "type": "TRAMWAY",
+          "sortOrder": 120,
+          "archivedAt": null,
+          "onlineMarkerCount": 13,
+          "onlineVehicleCount": 12
+        }
+      ]
+    }
+  },
+  "lots": [
+    {
+      "url": "lines/38666/online-vehicles",
+      "status": 200,
+      "date": "Fri, 11 Dec 2026 20:56:35 GMT",
+      "ms": 1797022595598,
+      "data": [
+        {
+          "id": 20605,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:834",
+          "type": "TRAMWAY",
+          "number": "834",
+          "designation": "Alstom Citadis 302",
+          "tcId": 8986,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:55:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:22:45Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx834",
+            "position": {
+              "latitude": 45.73606872558594,
+              "longitude": 4.817037105560303
+            }
+          }
+        },
+        {
+          "id": 20529,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:810",
+          "type": "TRAMWAY",
+          "number": "810",
+          "designation": "Alstom Citadis 302",
+          "tcId": 6235,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:55:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T14:45:18Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx810",
+            "position": {
+              "latitude": 45.76028060913086,
+              "longitude": 4.84699821472168
+            }
+          }
+        },
+        {
+          "id": 20545,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:846",
+          "type": "TRAMWAY",
+          "number": "846",
+          "designation": "Alstom Citadis 302",
+          "tcId": 12482,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:55:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:14:39Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx846",
+            "position": {
+              "latitude": 45.78158187866211,
+              "longitude": 4.870047092437744
+            }
+          }
+        },
+        {
+          "id": 20298,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:836",
+          "type": "TRAMWAY",
+          "number": "836",
+          "designation": "Alstom Citadis 302",
+          "tcId": 9634,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:55:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T03:35:08Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx836",
+            "position": {
+              "latitude": 45.73167037963867,
+              "longitude": 4.8240790367126465
+            }
+          }
+        },
+        {
+          "id": 20536,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:854",
+          "type": "TRAMWAY",
+          "number": "854",
+          "designation": "Alstom Citadis 302",
+          "tcId": 12794,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:55:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:32:17Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx854",
+            "position": {
+              "latitude": 45.74959945678711,
+              "longitude": 4.828444004058838
+            }
+          }
+        },
+        {
+          "id": 58263,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:933",
+          "type": "TRAMWAY",
+          "number": "933",
+          "designation": "Alstom Citadis 402",
+          "tcId": 98141,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:55:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T15:05:49Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx933",
+            "position": {
+              "latitude": 45.76169967651367,
+              "longitude": 4.857913970947266
+            }
+          }
+        },
+        {
+          "id": 20236,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:863",
+          "type": "TRAMWAY",
+          "number": "863",
+          "designation": "Alstom Citadis 302",
+          "tcId": 16551,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:55:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T14:57:18Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx863",
+            "position": {
+              "latitude": 45.73176956176758,
+              "longitude": 4.822763919830322
+            }
+          }
+        },
+        {
+          "id": 20865,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:814",
+          "type": "TRAMWAY",
+          "number": "814",
+          "designation": "Alstom Citadis 302",
+          "tcId": 8388,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:47:59Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T14:34:19Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx814",
+            "position": {
+              "latitude": 45.78150939941406,
+              "longitude": 4.8737711906433105
+            }
+          }
+        },
+        {
+          "id": 20527,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:869",
+          "type": "TRAMWAY",
+          "number": "869",
+          "designation": "Alstom Citadis 302",
+          "tcId": 17973,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:55:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T06:29:23Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx869",
+            "position": {
+              "latitude": 45.760719299316406,
+              "longitude": 4.853812217712402
+            }
+          }
+        },
+        {
+          "id": 20556,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:807",
+          "type": "TRAMWAY",
+          "number": "807",
+          "designation": "Alstom Citadis 302",
+          "tcId": 6124,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:55:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:06:39Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx807",
+            "position": {
+              "latitude": 45.75619888305664,
+              "longitude": 4.842769145965576
+            }
+          }
+        }
+      ]
+    },
+    {
+      "url": "lines/38666/online-vehicles",
+      "status": 200,
+      "date": "Fri, 11 Dec 2026 20:57:06 GMT",
+      "ms": 1797022626258,
+      "data": [
+        {
+          "id": 20605,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:834",
+          "type": "TRAMWAY",
+          "number": "834",
+          "designation": "Alstom Citadis 302",
+          "tcId": 8986,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:22:45Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx834",
+            "position": {
+              "latitude": 45.73978042602539,
+              "longitude": 4.818346977233887
+            }
+          }
+        },
+        {
+          "id": 20529,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:810",
+          "type": "TRAMWAY",
+          "number": "810",
+          "designation": "Alstom Citadis 302",
+          "tcId": 6235,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T14:45:18Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx810",
+            "position": {
+              "latitude": 45.76015853881836,
+              "longitude": 4.845089912414551
+            }
+          }
+        },
+        {
+          "id": 20545,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:846",
+          "type": "TRAMWAY",
+          "number": "846",
+          "designation": "Alstom Citadis 302",
+          "tcId": 12482,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:14:39Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx846",
+            "position": {
+              "latitude": 45.78139114379883,
+              "longitude": 4.8732991218566895
+            }
+          }
+        },
+        {
+          "id": 20298,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:836",
+          "type": "TRAMWAY",
+          "number": "836",
+          "designation": "Alstom Citadis 302",
+          "tcId": 9634,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T03:35:08Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx836",
+            "position": {
+              "latitude": 45.73141860961914,
+              "longitude": 4.828906059265137
+            }
+          }
+        },
+        {
+          "id": 20536,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:854",
+          "type": "TRAMWAY",
+          "number": "854",
+          "designation": "Alstom Citadis 302",
+          "tcId": 12794,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:32:17Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx854",
+            "position": {
+              "latitude": 45.74959182739258,
+              "longitude": 4.827026844024658
+            }
+          }
+        },
+        {
+          "id": 58263,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:933",
+          "type": "TRAMWAY",
+          "number": "933",
+          "designation": "Alstom Citadis 402",
+          "tcId": 98141,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T15:05:49Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx933",
+            "position": {
+              "latitude": 45.76268005371094,
+              "longitude": 4.857728004455566
+            }
+          }
+        },
+        {
+          "id": 20236,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:863",
+          "type": "TRAMWAY",
+          "number": "863",
+          "designation": "Alstom Citadis 302",
+          "tcId": 16551,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T14:57:18Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx863",
+            "position": {
+              "latitude": 45.73310852050781,
+              "longitude": 4.819982051849365
+            }
+          }
+        },
+        {
+          "id": 20865,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:814",
+          "type": "TRAMWAY",
+          "number": "814",
+          "designation": "Alstom Citadis 302",
+          "tcId": 8388,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T14:34:19Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx814",
+            "position": {
+              "latitude": 45.77531814575195,
+              "longitude": 4.867404937744141
+            }
+          }
+        },
+        {
+          "id": 20527,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:869",
+          "type": "TRAMWAY",
+          "number": "869",
+          "designation": "Alstom Citadis 302",
+          "tcId": 17973,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T06:29:23Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx869",
+            "position": {
+              "latitude": 45.7607307434082,
+              "longitude": 4.853978157043457
+            }
+          }
+        },
+        {
+          "id": 20556,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:807",
+          "type": "TRAMWAY",
+          "number": "807",
+          "designation": "Alstom Citadis 302",
+          "tcId": 6124,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:06:39Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx807",
+            "position": {
+              "latitude": 45.755218505859375,
+              "longitude": 4.84263801574707
+            }
+          }
+        }
+      ]
+    },
+    {
+      "url": "lines/38666/online-vehicles",
+      "status": 200,
+      "date": "Fri, 11 Dec 2026 20:57:37 GMT",
+      "ms": 1797022657065,
+      "data": [
+        {
+          "id": 20605,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:834",
+          "type": "TRAMWAY",
+          "number": "834",
+          "designation": "Alstom Citadis 302",
+          "tcId": 8986,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:22:45Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx834",
+            "position": {
+              "latitude": 45.73978042602539,
+              "longitude": 4.818346977233887
+            }
+          }
+        },
+        {
+          "id": 20529,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:810",
+          "type": "TRAMWAY",
+          "number": "810",
+          "designation": "Alstom Citadis 302",
+          "tcId": 6235,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T14:45:18Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx810",
+            "position": {
+              "latitude": 45.76015853881836,
+              "longitude": 4.845089912414551
+            }
+          }
+        },
+        {
+          "id": 20545,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:846",
+          "type": "TRAMWAY",
+          "number": "846",
+          "designation": "Alstom Citadis 302",
+          "tcId": 12482,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:14:39Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx846",
+            "position": {
+              "latitude": 45.78139114379883,
+              "longitude": 4.8732991218566895
+            }
+          }
+        },
+        {
+          "id": 20298,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:836",
+          "type": "TRAMWAY",
+          "number": "836",
+          "designation": "Alstom Citadis 302",
+          "tcId": 9634,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T03:35:08Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx836",
+            "position": {
+              "latitude": 45.73141860961914,
+              "longitude": 4.828906059265137
+            }
+          }
+        },
+        {
+          "id": 20536,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:854",
+          "type": "TRAMWAY",
+          "number": "854",
+          "designation": "Alstom Citadis 302",
+          "tcId": 12794,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:32:17Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx854",
+            "position": {
+              "latitude": 45.74959182739258,
+              "longitude": 4.827026844024658
+            }
+          }
+        },
+        {
+          "id": 58263,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:933",
+          "type": "TRAMWAY",
+          "number": "933",
+          "designation": "Alstom Citadis 402",
+          "tcId": 98141,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T15:05:49Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx933",
+            "position": {
+              "latitude": 45.76268005371094,
+              "longitude": 4.857728004455566
+            }
+          }
+        },
+        {
+          "id": 20236,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:863",
+          "type": "TRAMWAY",
+          "number": "863",
+          "designation": "Alstom Citadis 302",
+          "tcId": 16551,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T14:57:18Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx863",
+            "position": {
+              "latitude": 45.73310852050781,
+              "longitude": 4.819982051849365
+            }
+          }
+        },
+        {
+          "id": 20865,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:814",
+          "type": "TRAMWAY",
+          "number": "814",
+          "designation": "Alstom Citadis 302",
+          "tcId": 8388,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T14:34:19Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx814",
+            "position": {
+              "latitude": 45.77531814575195,
+              "longitude": 4.867404937744141
+            }
+          }
+        },
+        {
+          "id": 20527,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:869",
+          "type": "TRAMWAY",
+          "number": "869",
+          "designation": "Alstom Citadis 302",
+          "tcId": 17973,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T06:29:23Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx869",
+            "position": {
+              "latitude": 45.7607307434082,
+              "longitude": 4.853978157043457
+            }
+          }
+        },
+        {
+          "id": 20556,
+          "networkId": 91,
+          "operatorId": 20,
+          "ref": "TCL:RD_LYON:Vehicle:807",
+          "type": "TRAMWAY",
+          "number": "807",
+          "designation": "Alstom Citadis 302",
+          "tcId": 6124,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:56:10Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:06:39Z",
+            "lineId": 38666,
+            "markerId": "TCL:RD_LYON:VehicleTracking:RD_LYONx807",
+            "position": {
+              "latitude": 45.755218505859375,
+              "longitude": 4.84263801574707
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "selections": []
+}

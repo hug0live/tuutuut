@@ -1,0 +1,239 @@
+// Exécute les modules du dépôt dans une VM neuve par expérience (caches compris).
+import { readFileSync } from 'node:fs'
+import { Script } from 'node:vm'
+import { build } from 'esbuild'
+import { isDeepStrictEqual } from 'node:util'
+import assert from 'node:assert/strict'
+
+export const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url)))
+export const cities = ['tcl', 't2c', 'tbm']
+export const capture = Object.fromEntries(cities.map((c) => [c, read('fixtures/' + c + '.json')]))
+const catalogs = new Map()
+export function catalog(city) {
+  if (!catalogs.has(city)) catalogs.set(city, read('../../src/' + city + 'BusCatalog.json'))
+  return catalogs.get(city)
+}
+export const start = Date.parse('2026-12-11T20:56:35Z')
+export const iso = (ms) => new Date(ms).toISOString()
+export const profiles = { tcl: [91, 38666, 'T1'], t2c: [101, 23931, 'A'], tbm: [4, 42, '59'] }
+export const cases = new Map()
+export function register(id, level, run) {
+  assert(!cases.has(id), 'doublon ' + id)
+  cases.set(id, { level, run })
+}
+export const unit = (id, run) => register(id, 'Unitaire', run)
+export const integration = (id, run) => register(id, 'Intégration', run)
+
+// Une violation ne doit jamais empêcher l'exécution des autres variantes.
+export function checks() {
+  const failures = []
+  let count = 0
+  function equal(label, actual, expected) {
+    count++
+    const plain = (x) =>
+      Array.isArray(x)
+        ? Array.from(x, plain)
+        : x && typeof x === 'object'
+          ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plain(v)]))
+          : x
+    if (!isDeepStrictEqual(plain(actual), plain(expected))) {
+      failures.push({ label, actual: actual ?? String(actual), expected: expected ?? String(expected) })
+    }
+  }
+  return {
+    equal,
+    failures,
+    get count() {
+      return count
+    },
+  }
+}
+export function permutations(xs) {
+  return xs.length
+    ? xs.flatMap((x) => permutations(xs.filter((y) => y !== x)).map((rest) => [x, ...rest]))
+    : [[]]
+}
+export async function attempt(fn) {
+  try {
+    return { value: await fn() }
+  } catch (error) {
+    return { error: error.message, code: error.code }
+  }
+}
+
+// Seuls les exports de fonctions privées sont ajoutés en mémoire.
+const bundle = await build({
+  stdin: {
+    contents: `
+    export * from './src/services/api/adapters/transportAdapter'
+    export * from './src/services/api/catalogRuntime'
+    export * from './src/services/realtime/busTrackerProvider'
+    export * from './src/components/CombinedStopDiagram'
+    export * from './src/domain/arrivalEstimation'
+    export * from './src/domain/vehiclePositioning'
+  `,
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  write: false,
+  platform: 'browser',
+  format: 'cjs',
+  jsx: 'automatic',
+  define: {
+    'import.meta.env': '{}',
+    'import.meta.url': '"http://localhost/"',
+    'process.env.NODE_ENV': '"production"',
+    __APP_LAST_UPDATED_AT__: '"2026-12-11T20:56:35Z"',
+  },
+  plugins: [
+    {
+      name: 'inspect',
+      setup(b) {
+        const exports = {
+          transportAdapter: 'isServiceActive,buildDateFromSeconds',
+          busTrackerProvider: 'projectGpsToLine,estimateVehicleDirection,vehicleDirectionSnapshots',
+          CombinedStopDiagram:
+            'filterOverlappingTheoreticalArrivals,dedupeRealtimeArrivals,toEstimatedArrival,buildCanonicalStops',
+        }
+        b.onLoad(
+          { filter: /\/(transportAdapter|busTrackerProvider|CombinedStopDiagram)\.tsx?$/ },
+          ({ path }) => {
+            const key = path.split('/').pop().split('.')[0]
+            return {
+              contents: readFileSync(path, 'utf8') + '\nexport { ' + exports[key] + ' }',
+              loader: 'tsx',
+            }
+          },
+        )
+      },
+    },
+  ],
+})
+const script = new Script(bundle.outputFiles[0].text)
+export function lab(city = 't2c', time = start) {
+  const [networkId, lineId, route] = profiles[city]
+  const original = capture[city]
+  const state = {
+    now: time,
+    requests: [],
+    rows: [],
+    network: structuredClone(original.network.data),
+    logs: [],
+    setLot(i) {
+      const lot = original.lots[i]
+      state.now = lot.ms
+      state.rows = structuredClone(lot.data)
+    },
+  }
+  class Clock extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [state.now]))
+    }
+    static now() {
+      return state.now
+    }
+  }
+  const module = { exports: {} }
+  const console = Object.fromEntries(
+    ['log', 'info', 'warn', 'error', 'debug'].map((k) => [k, (...x) => state.logs.push(x)]),
+  )
+  async function fetch(url, options = {}) {
+    const path = url.replace(/^\/api\/bus-tracker\//, '')
+    state.requests.push({ path, at: state.now, options })
+    if (state.respond) {
+      const result = await state.respond(path, options)
+      if (result) return result
+    }
+    let data
+    if (path === 'catalog') data = state.catalog ?? catalog(city)
+    else if (/^networks\/\d+\?withDetails=true$/.test(path)) data = state.network
+    else if (/^lines\/\d+\/online-vehicles$/.test(path)) data = state.rows
+    else throw Error('Accès interdit ' + url)
+    // Pas de sérialisation des valeurs non finies des tests internes.
+    return { ok: true, status: 200, json: async () => data }
+  }
+  script.runInNewContext({
+    module,
+    exports: module.exports,
+    Date: Clock,
+    fetch,
+    console,
+    URL,
+    AbortSignal: {
+      timeout: (ms) => {
+        assert.equal(ms, 8000)
+        return new AbortController().signal
+      },
+    },
+    Map,
+    Set,
+  })
+  const api = module.exports
+  const normalizeLineReference =
+    api['normalize' + city[0].toUpperCase() + city.slice(1) + 'RealtimeLineReference']
+  const adapter = api.createTransportAdapter({
+    networkId,
+    catalogUrl: 'catalog',
+    catalogLabel: city,
+    normalizeLineReference,
+    source: {},
+  })
+  const line = state.network.lines.find((l) => l.id === lineId)
+  const request = {
+    networkId,
+    line: { id: route, shortName: line.number },
+    directionId: '0',
+    normalizeLineReference,
+    lineStops: [],
+    stopById: new Map(),
+  }
+  function shape(points) {
+    request.lineStops = points.map(([x, y = 0], sequence) => {
+      const stopId = String(sequence)
+      request.stopById.set(stopId, { id: stopId, lat: y / 111132, lon: x / 111320, name: stopId })
+      return { stopId, stopName: stopId, sequence }
+    })
+  }
+  shape([[0], [900], [1000]])
+  function point(x = 220, id = 1, y = 0) {
+    const timestamp = iso(state.now)
+    return {
+      id,
+      networkId,
+      ref: city + ':Vehicle:' + id,
+      archivedAt: null,
+      type: 'TRAMWAY',
+      operatorId: null,
+      lastSeenAt: timestamp,
+      activity: {
+        status: 'online',
+        since: timestamp,
+        lineId,
+        markerId: city + ':Marker:' + id,
+        position: { latitude: y / 111132, longitude: x / 111320 },
+      },
+    }
+  }
+  async function poll(rows = state.rows, extra = {}) {
+    state.rows = rows
+    return api.busTrackerProvider.getVehicles({ ...request, ...extra })
+  }
+  function passages(vehicles, target = '1') {
+    return api.busTrackerProvider.getPassages({ ...request, targetStopIds: new Set([target]) }, vehicles)
+  }
+  return Object.assign(state, { api, adapter, request, line, shape, point, poll, passages })
+}
+
+export function timetable(date, seconds, days = '1111111') {
+  return {
+    stops: [{ id: 'P', name: 'Parc', lat: 0, lon: 0 }],
+    lines: [],
+    theoreticalTimetables: {
+      services: [{ id: '39', startDate: date, endDate: date, days }],
+      exceptions: {},
+      stopSchedules: { 'A|0|P': [[0, [seconds]]] },
+    },
+  }
+}
+export const planned = (l, stop = 'P', lineId = 'A') =>
+  l.adapter.getRealtimePassages(stop, [{ lineId, directionId: '0', vehicles: [] }])

@@ -1,0 +1,518 @@
+{
+  "network": {
+    "url": "networks/101?withDetails=true",
+    "status": 200,
+    "date": "Fri, 11 Dec 2026 20:56:34 GMT",
+    "ms": 1797022594789,
+    "data": {
+      "id": 101,
+      "ref": "T2C",
+      "name": "T2C",
+      "authority": "Clermont Auvergne Métropole",
+      "countryCode": "FR",
+      "timezone": "Europe/Paris",
+      "logoHref": "https://storage.googleapis.com/bus-tracker-assets/networks/default/t2c.svg",
+      "darkModeLogoHref": null,
+      "color": "AB161B",
+      "textColor": null,
+      "hasVehiclesFeature": true,
+      "regionId": 4,
+      "embedMapCenter": null,
+      "featuredOrder": null,
+      "operators": [],
+      "lines": [
+        {
+          "id": 23931,
+          "references": [
+            "T2C:Line:A"
+          ],
+          "number": "A",
+          "girouetteNumber": null,
+          "cartridgeHref": null,
+          "color": "A81815",
+          "textColor": "FFFFFF",
+          "type": "TRAMWAY",
+          "sortOrder": 1,
+          "archivedAt": null,
+          "onlineMarkerCount": 5,
+          "onlineVehicleCount": 5
+        }
+      ]
+    }
+  },
+  "lots": [
+    {
+      "url": "lines/23931/online-vehicles",
+      "status": 200,
+      "date": "Fri, 11 Dec 2026 20:56:35 GMT",
+      "ms": 1797022595793,
+      "data": [
+        {
+          "id": 51558,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:30",
+          "type": "TRAMWAY",
+          "number": "30",
+          "designation": "Translohr STE4 - THR 2",
+          "tcId": 168,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:18Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:03:34Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:30",
+            "position": {
+              "latitude": 45.766666,
+              "longitude": 3.134367
+            }
+          }
+        },
+        {
+          "id": 47449,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:23",
+          "type": "TRAMWAY",
+          "number": "23",
+          "designation": "Translohr STE4 - THR 1",
+          "tcId": 134,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:18Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:18:36Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:23",
+            "position": {
+              "latitude": 45.78404018774397,
+              "longitude": 3.097906533624282
+            }
+          }
+        },
+        {
+          "id": 51532,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:4",
+          "type": "TRAMWAY",
+          "number": "4",
+          "designation": "Translohr STE4 - THR 1",
+          "tcId": 105,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:18Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:57:36Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:4",
+            "position": {
+              "latitude": 45.81489962359146,
+              "longitude": 3.1115333925279747
+            }
+          }
+        },
+        {
+          "id": 52705,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:11",
+          "type": "TRAMWAY",
+          "number": "11",
+          "designation": "Translohr STE4 - THR 1",
+          "tcId": 120,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:18Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:25:36Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:11",
+            "position": {
+              "latitude": 45.783926082173735,
+              "longitude": 3.097592958184785
+            }
+          }
+        },
+        {
+          "id": 47447,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:16",
+          "type": "TRAMWAY",
+          "number": "16",
+          "designation": "Translohr STE4 - THR 1",
+          "tcId": 126,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:48Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T03:41:30Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:16",
+            "position": {
+              "latitude": 45.77075643558322,
+              "longitude": 3.0874051273832404
+            }
+          }
+        }
+      ]
+    },
+    {
+      "url": "lines/23931/online-vehicles",
+      "status": 200,
+      "date": "Fri, 11 Dec 2026 20:57:06 GMT",
+      "ms": 1797022626450,
+      "data": [
+        {
+          "id": 51558,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:30",
+          "type": "TRAMWAY",
+          "number": "30",
+          "designation": "Translohr STE4 - THR 2",
+          "tcId": 168,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:18Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:03:34Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:30",
+            "position": {
+              "latitude": 45.766666,
+              "longitude": 3.134367
+            }
+          }
+        },
+        {
+          "id": 47449,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:23",
+          "type": "TRAMWAY",
+          "number": "23",
+          "designation": "Translohr STE4 - THR 1",
+          "tcId": 134,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:18Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:18:36Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:23",
+            "position": {
+              "latitude": 45.7862169277065,
+              "longitude": 3.1032846490383443
+            }
+          }
+        },
+        {
+          "id": 51532,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:4",
+          "type": "TRAMWAY",
+          "number": "4",
+          "designation": "Translohr STE4 - THR 1",
+          "tcId": 105,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:18Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:57:36Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:4",
+            "position": {
+              "latitude": 45.814347559625766,
+              "longitude": 3.1133759368299767
+            }
+          }
+        },
+        {
+          "id": 52705,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:11",
+          "type": "TRAMWAY",
+          "number": "11",
+          "designation": "Translohr STE4 - THR 1",
+          "tcId": 120,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:18Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:25:36Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:11",
+            "position": {
+              "latitude": 45.78159903315905,
+              "longitude": 3.0924782144358165
+            }
+          }
+        },
+        {
+          "id": 47447,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:16",
+          "type": "TRAMWAY",
+          "number": "16",
+          "designation": "Translohr STE4 - THR 1",
+          "tcId": 126,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:48Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T03:41:30Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:16",
+            "position": {
+              "latitude": 45.770664,
+              "longitude": 3.0863679098164867
+            }
+          }
+        }
+      ]
+    },
+    {
+      "url": "lines/23931/online-vehicles",
+      "status": 200,
+      "date": "Fri, 11 Dec 2026 20:57:37 GMT",
+      "ms": 1797022657264,
+      "data": [
+        {
+          "id": 51558,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:30",
+          "type": "TRAMWAY",
+          "number": "30",
+          "designation": "Translohr STE4 - THR 2",
+          "tcId": 168,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:18Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:03:34Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:30",
+            "position": {
+              "latitude": 45.766666,
+              "longitude": 3.134367
+            }
+          }
+        },
+        {
+          "id": 47449,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:23",
+          "type": "TRAMWAY",
+          "number": "23",
+          "designation": "Translohr STE4 - THR 1",
+          "tcId": 134,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:18Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:18:36Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:23",
+            "position": {
+              "latitude": 45.78740499524431,
+              "longitude": 3.105685933389648
+            }
+          }
+        },
+        {
+          "id": 51532,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:4",
+          "type": "TRAMWAY",
+          "number": "4",
+          "designation": "Translohr STE4 - THR 1",
+          "tcId": 105,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:18Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:57:36Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:4",
+            "position": {
+              "latitude": 45.81203242152862,
+              "longitude": 3.113344615239111
+            }
+          }
+        },
+        {
+          "id": 52705,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:11",
+          "type": "TRAMWAY",
+          "number": "11",
+          "designation": "Translohr STE4 - THR 1",
+          "tcId": 120,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:18Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:25:36Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:11",
+            "position": {
+              "latitude": 45.781222887517195,
+              "longitude": 3.0905352686052545
+            }
+          }
+        },
+        {
+          "id": 47447,
+          "networkId": 101,
+          "operatorId": null,
+          "ref": "T2C::Vehicle:16",
+          "type": "TRAMWAY",
+          "number": "16",
+          "designation": "Translohr STE4 - THR 1",
+          "tcId": 126,
+          "airConditioning": "PRESENT",
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:48Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T03:41:30Z",
+            "lineId": 23931,
+            "markerId": "T2C::VehicleTracking:16",
+            "position": {
+              "latitude": 45.77074773235566,
+              "longitude": 3.085627083094531
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "selections": [
+    {
+      "id": "stop-group:la pardieu gare",
+      "stop": {
+        "id": "stop-group:la pardieu gare",
+        "name": "La Pardieu Gare",
+        "lat": 45.766750834999996,
+        "lon": 3.134306349
+      },
+      "directionKey": "la-pardieu-gare",
+      "directionName": "La Pardieu Gare",
+      "lines": [
+        {
+          "line": {
+            "id": "A",
+            "shortName": "A",
+            "longName": "A",
+            "color": "#a81815",
+            "textColor": "#ffffff",
+            "directions": [
+              {
+                "id": "0",
+                "name": "La Pardieu Gare"
+              },
+              {
+                "id": "1",
+                "name": "Les Vergnes"
+              }
+            ]
+          },
+          "direction": {
+            "id": "0",
+            "name": "La Pardieu Gare"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stop-group:les vergnes",
+      "stop": {
+        "id": "stop-group:les vergnes",
+        "name": "Les Vergnes",
+        "lat": 45.8132542075,
+        "lon": 3.1283621055
+      },
+      "directionKey": "les-vergnes",
+      "directionName": "Les Vergnes",
+      "lines": [
+        {
+          "line": {
+            "id": "A",
+            "shortName": "A",
+            "longName": "A",
+            "color": "#a81815",
+            "textColor": "#ffffff",
+            "directions": [
+              {
+                "id": "0",
+                "name": "La Pardieu Gare"
+              },
+              {
+                "id": "1",
+                "name": "Les Vergnes"
+              }
+            ]
+          },
+          "direction": {
+            "id": "1",
+            "name": "Les Vergnes"
+          }
+        }
+      ]
+    }
+  ]
+}

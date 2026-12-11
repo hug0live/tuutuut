@@ -1,0 +1,114 @@
+{
+  "t": 1797025133.0739074,
+  "event": {
+    "type": "update",
+    "at": "2026-12-11T21:38:52.733643066Z",
+    "stopDepartures": {
+      "ref": "T2C:StopPoint:UCACA",
+      "direction": "departures",
+      "departures": {
+        "stop": {
+          "ref": "T2C:StopArea:UCAC",
+          "name": "Clermont-Ferrand UCA - Campus Centre",
+          "latitude": 45.77124325,
+          "longitude": 3.08893175,
+          "mode": "TRAMWAY",
+          "arrivals": false,
+          "networkId": 101,
+          "networkIds": [
+            101
+          ],
+          "stopPoints": [
+            {
+              "ref": "T2C:StopPoint:UCACA",
+              "name": "UCA - Campus Centre",
+              "latitude": 45.771168,
+              "longitude": 3.088982,
+              "mode": "TRAMWAY",
+              "wheelchairBoarding": true
+            },
+            {
+              "ref": "T2C:StopPoint:UCACB",
+              "name": "UCA - Campus Centre",
+              "latitude": 45.771374,
+              "longitude": 3.0891,
+              "mode": "BUS",
+              "wheelchairBoarding": true
+            },
+            {
+              "ref": "T2C:StopPoint:UCACR",
+              "name": "UCA - Campus Centre",
+              "latitude": 45.771206,
+              "longitude": 3.088936,
+              "mode": "TRAMWAY",
+              "wheelchairBoarding": true
+            },
+            {
+              "ref": "T2C:StopPoint:UCACS",
+              "name": "UCA - Campus Centre",
+              "latitude": 45.771225,
+              "longitude": 3.088709,
+              "mode": "BUS",
+              "wheelchairBoarding": true
+            }
+          ]
+        },
+        "stopPointRef": "T2C:StopPoint:UCACA",
+        "departures": [
+          {
+            "stopRef": "T2C:StopPoint:UCACA",
+            "stopName": "UCA - Campus Centre",
+            "aimedTime": "2026-12-11T23:04:00+01:00",
+            "expectedTime": "2026-12-11T23:04:30+01:00",
+            "callStatus": "SCHEDULED",
+            "realtime": true,
+            "origin": false,
+            "journeyId": "T2C::VehicleTracking:16",
+            "destination": "La Pardieu Gare",
+            "tracked": true,
+            "atStop": false,
+            "lineId": 23931,
+            "lineNetworkId": 101
+          },
+          {
+            "stopRef": "T2C:StopPoint:UCACA",
+            "stopName": "UCA - Campus Centre",
+            "aimedTime": "2026-12-11T23:34:00+01:00",
+            "callStatus": "SCHEDULED",
+            "origin": false,
+            "destination": "La Pardieu Gare",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 23931,
+            "lineNetworkId": 101
+          },
+          {
+            "stopRef": "T2C:StopPoint:UCACA",
+            "stopName": "UCA - Campus Centre",
+            "aimedTime": "2026-12-12T00:04:00+01:00",
+            "callStatus": "SCHEDULED",
+            "origin": false,
+            "destination": "La Pardieu Gare",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 23931,
+            "lineNetworkId": 101
+          },
+          {
+            "stopRef": "T2C:StopPoint:UCACA",
+            "stopName": "UCA - Campus Centre",
+            "aimedTime": "2026-12-12T00:34:00+01:00",
+            "callStatus": "SCHEDULED",
+            "origin": false,
+            "destination": "La Pardieu Gare",
+            "tracked": false,
+            "atStop": false,
+            "lineId": 23931,
+            "lineNetworkId": 101
+          }
+        ],
+        "at": "2026-12-11T21:38:52.728309082Z"
+      }
+    }
+  }
+}

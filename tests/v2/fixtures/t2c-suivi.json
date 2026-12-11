@@ -1,0 +1,137 @@
+[
+  {
+    "at": "2026-12-11T21:35:30.634552002Z",
+    "id": "T2C::VehicleTracking:4",
+    "lineId": 23931,
+    "direction": "OUTBOUND",
+    "destination": "La Pardieu Gare",
+    "position": {
+      "latitude": 45.77245931709779,
+      "longitude": 3.082883951851064,
+      "bearing": 166.9317854822483,
+      "atStop": false,
+      "type": "COMPUTED",
+      "distanceTraveled": 8952.597377197266,
+      "recordedAt": "2026-12-11T22:35:20.839294922+01:00"
+    },
+    "pathRef": "T2C:RoutePath:clermont-f:shp_0_4",
+    "networkId": 101,
+    "journeyRef": "T2C:ServiceJourney:1904_1000001_A_VE.PG_220200",
+    "vehicle": {
+      "id": 51532,
+      "number": "4",
+      "type": "TRAMWAY",
+      "designation": "Translohr STE4 - THR 1",
+      "airConditioning": "PRESENT"
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:35:51.505443115Z",
+    "id": "T2C::VehicleTracking:4",
+    "lineId": 23931,
+    "direction": "OUTBOUND",
+    "destination": "La Pardieu Gare",
+    "position": {
+      "latitude": 45.771662914944976,
+      "longitude": 3.083135428518576,
+      "bearing": 167.67765057863005,
+      "atStop": false,
+      "type": "COMPUTED",
+      "distanceTraveled": 9043.390834228516,
+      "recordedAt": "2026-12-11T22:35:50.8397229+01:00"
+    },
+    "pathRef": "T2C:RoutePath:clermont-f:shp_0_4",
+    "networkId": 101,
+    "journeyRef": "T2C:ServiceJourney:1904_1000001_A_VE.PG_220200",
+    "vehicle": {
+      "id": 51532,
+      "number": "4",
+      "type": "TRAMWAY",
+      "designation": "Translohr STE4 - THR 1",
+      "airConditioning": "PRESENT"
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:36:21.21239209Z",
+    "id": "T2C::VehicleTracking:4",
+    "lineId": 23931,
+    "direction": "OUTBOUND",
+    "destination": "La Pardieu Gare",
+    "position": {
+      "latitude": 45.77114431549916,
+      "longitude": 3.0839083173998887,
+      "bearing": 110.85081961045586,
+      "atStop": false,
+      "type": "COMPUTED",
+      "distanceTraveled": 9134.184291259766,
+      "recordedAt": "2026-12-11T22:36:20.839806885+01:00"
+    },
+    "pathRef": "T2C:RoutePath:clermont-f:shp_0_4",
+    "networkId": 101,
+    "journeyRef": "T2C:ServiceJourney:1904_1000001_A_VE.PG_220200",
+    "vehicle": {
+      "id": 51532,
+      "number": "4",
+      "type": "TRAMWAY",
+      "designation": "Translohr STE4 - THR 1",
+      "airConditioning": "PRESENT"
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:36:51.230024902Z",
+    "id": "T2C::VehicleTracking:4",
+    "lineId": 23931,
+    "direction": "OUTBOUND",
+    "destination": "La Pardieu Gare",
+    "position": {
+      "latitude": 45.771106091606974,
+      "longitude": 3.0840521896235726,
+      "bearing": 110.85081961045586,
+      "atStop": false,
+      "type": "COMPUTED",
+      "distanceTraveled": 9146.13170138889,
+      "recordedAt": "2026-12-11T22:36:50.840045898+01:00"
+    },
+    "pathRef": "T2C:RoutePath:clermont-f:shp_0_4",
+    "networkId": 101,
+    "journeyRef": "T2C:ServiceJourney:1904_1000001_A_VE.PG_220200",
+    "vehicle": {
+      "id": 51532,
+      "number": "4",
+      "type": "TRAMWAY",
+      "designation": "Translohr STE4 - THR 1",
+      "airConditioning": "PRESENT"
+    },
+    "serviceDate": "2026-12-11"
+  },
+  {
+    "at": "2026-12-11T21:37:21.253950928Z",
+    "id": "T2C::VehicleTracking:4",
+    "lineId": 23931,
+    "direction": "OUTBOUND",
+    "destination": "La Pardieu Gare",
+    "position": {
+      "latitude": 45.77070857075078,
+      "longitude": 3.0857354068040124,
+      "bearing": 102.05920661095786,
+      "atStop": false,
+      "type": "COMPUTED",
+      "distanceTraveled": 9284.233489941405,
+      "recordedAt": "2026-12-11T22:37:20.841522949+01:00"
+    },
+    "pathRef": "T2C:RoutePath:clermont-f:shp_0_4",
+    "networkId": 101,
+    "journeyRef": "T2C:ServiceJourney:1904_1000001_A_VE.PG_220200",
+    "vehicle": {
+      "id": 51532,
+      "number": "4",
+      "type": "TRAMWAY",
+      "designation": "Translohr STE4 - THR 1",
+      "airConditioning": "PRESENT"
+    },
+    "serviceDate": "2026-12-11"
+  }
+]

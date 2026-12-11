@@ -1,0 +1,1021 @@
+{
+  "network": {
+    "url": "networks/4?withDetails=true",
+    "status": 200,
+    "date": "Fri, 11 Dec 2026 20:56:35 GMT",
+    "ms": 1797022595353,
+    "data": {
+      "id": 4,
+      "ref": "TBM",
+      "name": "TBM",
+      "authority": "Bordeaux Métropole",
+      "countryCode": "FR",
+      "timezone": "Europe/Paris",
+      "logoHref": "https://storage.googleapis.com/bus-tracker-assets/networks/default/tbm.svg",
+      "darkModeLogoHref": "https://storage.googleapis.com/bus-tracker-assets/networks/dark/tbm.svg",
+      "color": "E6007E",
+      "textColor": null,
+      "hasVehiclesFeature": true,
+      "regionId": 10,
+      "embedMapCenter": null,
+      "featuredOrder": 8,
+      "operators": [
+        {
+          "id": 67,
+          "ref": "KBMM",
+          "name": "Keolis Bordeaux Métropole Mobilités",
+          "logoHref": null,
+          "sortOrder": 1
+        },
+        {
+          "id": 68,
+          "ref": "KGIR",
+          "name": "Keolis Gironde",
+          "logoHref": null,
+          "sortOrder": 2
+        },
+        {
+          "id": 69,
+          "ref": "CITA",
+          "name": "Citram Aquitaine",
+          "logoHref": null,
+          "sortOrder": 3
+        },
+        {
+          "id": 70,
+          "ref": "ASTG",
+          "name": "ASTG",
+          "logoHref": null,
+          "sortOrder": 4
+        },
+        {
+          "id": 71,
+          "ref": "AGER",
+          "name": "Autocars Gérardins",
+          "logoHref": null,
+          "sortOrder": 5
+        },
+        {
+          "id": 72,
+          "ref": "CTDA",
+          "name": "CFTI – Transport David",
+          "logoHref": null,
+          "sortOrder": 6
+        },
+        {
+          "id": 73,
+          "ref": "EVAD",
+          "name": "SARL Evadys",
+          "logoHref": null,
+          "sortOrder": 7
+        },
+        {
+          "id": 74,
+          "ref": "TVOY",
+          "name": "Transcom Voyages",
+          "logoHref": null,
+          "sortOrder": 8
+        },
+        {
+          "id": 75,
+          "ref": "PLAQ",
+          "name": "Pullman d'Aquitaine",
+          "logoHref": null,
+          "sortOrder": 9
+        }
+      ],
+      "lines": [
+        {
+          "id": 42,
+          "references": [
+            "TBM:Line:59"
+          ],
+          "number": "A",
+          "girouetteNumber": null,
+          "cartridgeHref": "https://storage.googleapis.com/bus-tracker-assets/line-cartridges/tbm/a.svg",
+          "color": "831F82",
+          "textColor": "FFFFFF",
+          "type": "TRAMWAY",
+          "sortOrder": 1,
+          "archivedAt": null,
+          "onlineMarkerCount": 10,
+          "onlineVehicleCount": 10
+        },
+        {
+          "id": 43,
+          "references": [
+            "TBM:Line:60"
+          ],
+          "number": "B",
+          "girouetteNumber": null,
+          "cartridgeHref": "https://storage.googleapis.com/bus-tracker-assets/line-cartridges/tbm/b.svg",
+          "color": "DA003E",
+          "textColor": "FFFFFF",
+          "type": "TRAMWAY",
+          "sortOrder": 2,
+          "archivedAt": null,
+          "onlineMarkerCount": 18,
+          "onlineVehicleCount": 18
+        },
+        {
+          "id": 44,
+          "references": [
+            "TBM:Line:61"
+          ],
+          "number": "C",
+          "girouetteNumber": null,
+          "cartridgeHref": "https://storage.googleapis.com/bus-tracker-assets/line-cartridges/tbm/c.svg",
+          "color": "D35098",
+          "textColor": "FFFFFF",
+          "type": "TRAMWAY",
+          "sortOrder": 3,
+          "archivedAt": null,
+          "onlineMarkerCount": 10,
+          "onlineVehicleCount": 10
+        },
+        {
+          "id": 696,
+          "references": [
+            "TBM:Line:460"
+          ],
+          "number": "60",
+          "girouetteNumber": null,
+          "cartridgeHref": "https://storage.googleapis.com/bus-tracker-assets/line-cartridges/tbm/60.svg",
+          "color": "76B82A",
+          "textColor": "FFFFFF",
+          "type": "BUS",
+          "sortOrder": 70,
+          "archivedAt": null,
+          "onlineMarkerCount": 2,
+          "onlineVehicleCount": 2
+        },
+        {
+          "id": 678,
+          "references": [
+            "TBM:Line:461"
+          ],
+          "number": "61",
+          "girouetteNumber": null,
+          "cartridgeHref": "https://storage.googleapis.com/bus-tracker-assets/line-cartridges/tbm/61.svg",
+          "color": "76B82A",
+          "textColor": "FFFFFF",
+          "type": "BUS",
+          "sortOrder": 71,
+          "archivedAt": null,
+          "onlineMarkerCount": 0,
+          "onlineVehicleCount": 0
+        }
+      ]
+    }
+  },
+  "lots": [
+    {
+      "url": "lines/42/online-vehicles",
+      "status": 200,
+      "date": "Fri, 11 Dec 2026 20:56:35 GMT",
+      "ms": 1797022596002,
+      "data": [
+        {
+          "id": 9392,
+          "networkId": 4,
+          "operatorId": 67,
+          "ref": "TBM::Vehicle:1829",
+          "type": "TRAMWAY",
+          "number": "1829",
+          "designation": "Alstom Citadis 402",
+          "tcId": 19132,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:49Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:32:53Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1829",
+            "position": {
+              "latitude": 44.88633346557617,
+              "longitude": -0.5176225900650024
+            }
+          }
+        },
+        {
+          "id": 9432,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:2245",
+          "type": "TRAMWAY",
+          "number": "2245",
+          "designation": "Alstom Citadis 302",
+          "tcId": 42014,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:54Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T20:52:34Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2245",
+            "position": {
+              "latitude": 44.84422302246094,
+              "longitude": -0.5533806085586548
+            }
+          }
+        },
+        {
+          "id": 11217,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:2218",
+          "type": "TRAMWAY",
+          "number": "2218",
+          "designation": "Alstom Citadis 402",
+          "tcId": 8538,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:59Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:18:03Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2218",
+            "position": {
+              "latitude": 44.84721755981445,
+              "longitude": -0.5485658645629883
+            }
+          }
+        },
+        {
+          "id": 9377,
+          "networkId": 4,
+          "operatorId": 67,
+          "ref": "TBM::Vehicle:1308",
+          "type": "TRAMWAY",
+          "number": "1308",
+          "designation": "Alstom Citadis 402",
+          "tcId": 8561,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:04Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:04:18Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1308",
+            "position": {
+              "latitude": 44.85313415527344,
+              "longitude": -0.6571458578109741
+            }
+          }
+        },
+        {
+          "id": 11078,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:1836",
+          "type": "TRAMWAY",
+          "number": "1836",
+          "designation": "Alstom Citadis 402",
+          "tcId": 36691,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:52:44Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:20:33Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1836",
+            "position": {
+              "latitude": 44.84513854980469,
+              "longitude": -0.5518675446510315
+            }
+          }
+        },
+        {
+          "id": 9370,
+          "networkId": 4,
+          "operatorId": 67,
+          "ref": "TBM::Vehicle:1304",
+          "type": "TRAMWAY",
+          "number": "1304",
+          "designation": "Alstom Citadis 402",
+          "tcId": 8557,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:59Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T10:40:44Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1304",
+            "position": {
+              "latitude": 44.84049987792969,
+              "longitude": -0.5596305131912231
+            }
+          }
+        },
+        {
+          "id": 64686,
+          "networkId": 4,
+          "operatorId": 67,
+          "ref": "TBM::Vehicle:2514",
+          "type": "TRAMWAY",
+          "number": "2514",
+          "designation": "Alstom Citadis 402",
+          "tcId": 15188,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:55:54Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:04:23Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2514",
+            "position": {
+              "latitude": 44.83143615722656,
+              "longitude": -0.5986226201057434
+            }
+          }
+        },
+        {
+          "id": 9446,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:2520",
+          "type": "TRAMWAY",
+          "number": "2520",
+          "designation": "Alstom Citadis 402",
+          "tcId": 15194,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:44Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:04:23Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2520",
+            "position": {
+              "latitude": 44.87471389770508,
+              "longitude": -0.5196572542190552
+            }
+          }
+        },
+        {
+          "id": 9768,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:2804",
+          "type": "TRAMWAY",
+          "number": "2804",
+          "designation": "Alstom Citadis 402",
+          "tcId": 15198,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:04Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:28:18Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2804",
+            "position": {
+              "latitude": 44.82878494262695,
+              "longitude": -0.6103071570396423
+            }
+          }
+        },
+        {
+          "id": 10568,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:1827",
+          "type": "TRAMWAY",
+          "number": "1827",
+          "designation": "Alstom Citadis 402",
+          "tcId": 19130,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:59Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:04:18Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1827",
+            "position": {
+              "latitude": 44.84081268310547,
+              "longitude": -0.6470701098442078
+            }
+          }
+        }
+      ]
+    },
+    {
+      "url": "lines/42/online-vehicles",
+      "status": 200,
+      "date": "Fri, 11 Dec 2026 20:57:06 GMT",
+      "ms": 1797022626700,
+      "data": [
+        {
+          "id": 9392,
+          "networkId": 4,
+          "operatorId": 67,
+          "ref": "TBM::Vehicle:1829",
+          "type": "TRAMWAY",
+          "number": "1829",
+          "designation": "Alstom Citadis 402",
+          "tcId": 19132,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:49Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:32:53Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1829",
+            "position": {
+              "latitude": 44.88465118408203,
+              "longitude": -0.5194694399833679
+            }
+          }
+        },
+        {
+          "id": 9432,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:2245",
+          "type": "TRAMWAY",
+          "number": "2245",
+          "designation": "Alstom Citadis 302",
+          "tcId": 42014,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:54Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T20:52:34Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2245",
+            "position": {
+              "latitude": 44.84531021118164,
+              "longitude": -0.5515869855880737
+            }
+          }
+        },
+        {
+          "id": 11217,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:2218",
+          "type": "TRAMWAY",
+          "number": "2218",
+          "designation": "Alstom Citadis 402",
+          "tcId": 8538,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:59Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:18:03Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2218",
+            "position": {
+              "latitude": 44.84612274169922,
+              "longitude": -0.5503590106964111
+            }
+          }
+        },
+        {
+          "id": 9377,
+          "networkId": 4,
+          "operatorId": 67,
+          "ref": "TBM::Vehicle:1308",
+          "type": "TRAMWAY",
+          "number": "1308",
+          "designation": "Alstom Citadis 402",
+          "tcId": 8561,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:04Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:04:18Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1308",
+            "position": {
+              "latitude": 44.850337982177734,
+              "longitude": -0.6558613181114197
+            }
+          }
+        },
+        {
+          "id": 11078,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:1836",
+          "type": "TRAMWAY",
+          "number": "1836",
+          "designation": "Alstom Citadis 402",
+          "tcId": 36691,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:52:44Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:20:33Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1836",
+            "position": {
+              "latitude": 44.84513854980469,
+              "longitude": -0.5518675446510315
+            }
+          }
+        },
+        {
+          "id": 9370,
+          "networkId": 4,
+          "operatorId": 67,
+          "ref": "TBM::Vehicle:1304",
+          "type": "TRAMWAY",
+          "number": "1304",
+          "designation": "Alstom Citadis 402",
+          "tcId": 8557,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:59Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T10:40:44Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1304",
+            "position": {
+              "latitude": 44.8426513671875,
+              "longitude": -0.5560299754142761
+            }
+          }
+        },
+        {
+          "id": 64686,
+          "networkId": 4,
+          "operatorId": 67,
+          "ref": "TBM::Vehicle:2514",
+          "type": "TRAMWAY",
+          "number": "2514",
+          "designation": "Alstom Citadis 402",
+          "tcId": 15188,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:55:54Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:04:23Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2514",
+            "position": {
+              "latitude": 44.83119201660156,
+              "longitude": -0.5995314717292786
+            }
+          }
+        },
+        {
+          "id": 9446,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:2520",
+          "type": "TRAMWAY",
+          "number": "2520",
+          "designation": "Alstom Citadis 402",
+          "tcId": 15194,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:44Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:04:23Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2520",
+            "position": {
+              "latitude": 44.875999450683594,
+              "longitude": -0.5192940831184387
+            }
+          }
+        },
+        {
+          "id": 9768,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:2804",
+          "type": "TRAMWAY",
+          "number": "2804",
+          "designation": "Alstom Citadis 402",
+          "tcId": 15198,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:39Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:28:18Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2804",
+            "position": {
+              "latitude": 44.829463958740234,
+              "longitude": -0.607475757598877
+            }
+          }
+        },
+        {
+          "id": 10568,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:1827",
+          "type": "TRAMWAY",
+          "number": "1827",
+          "designation": "Alstom Citadis 402",
+          "tcId": 19130,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:59Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:04:18Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1827",
+            "position": {
+              "latitude": 44.841651916503906,
+              "longitude": -0.6470359563827515
+            }
+          }
+        }
+      ]
+    },
+    {
+      "url": "lines/42/online-vehicles",
+      "status": 200,
+      "date": "Fri, 11 Dec 2026 20:57:37 GMT",
+      "ms": 1797022657449,
+      "data": [
+        {
+          "id": 9392,
+          "networkId": 4,
+          "operatorId": 67,
+          "ref": "TBM::Vehicle:1829",
+          "type": "TRAMWAY",
+          "number": "1829",
+          "designation": "Alstom Citadis 402",
+          "tcId": 19132,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:59Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:32:53Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1829",
+            "position": {
+              "latitude": 44.882232666015625,
+              "longitude": -0.5238685011863708
+            }
+          }
+        },
+        {
+          "id": 9432,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:2245",
+          "type": "TRAMWAY",
+          "number": "2245",
+          "designation": "Alstom Citadis 302",
+          "tcId": 42014,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:55:54Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T20:52:34Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2245",
+            "position": {
+              "latitude": 44.84531021118164,
+              "longitude": -0.5515869855880737
+            }
+          }
+        },
+        {
+          "id": 11217,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:2218",
+          "type": "TRAMWAY",
+          "number": "2218",
+          "designation": "Alstom Citadis 402",
+          "tcId": 8538,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:57:04Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:18:03Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2218",
+            "position": {
+              "latitude": 44.84581756591797,
+              "longitude": -0.5508591532707214
+            }
+          }
+        },
+        {
+          "id": 9377,
+          "networkId": 4,
+          "operatorId": 67,
+          "ref": "TBM::Vehicle:1308",
+          "type": "TRAMWAY",
+          "number": "1308",
+          "designation": "Alstom Citadis 402",
+          "tcId": 8561,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:04Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:04:18Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1308",
+            "position": {
+              "latitude": 44.85011291503906,
+              "longitude": -0.6558972001075745
+            }
+          }
+        },
+        {
+          "id": 11078,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:1836",
+          "type": "TRAMWAY",
+          "number": "1836",
+          "designation": "Alstom Citadis 402",
+          "tcId": 36691,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:52:44Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:20:33Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1836",
+            "position": {
+              "latitude": 44.84513854980469,
+              "longitude": -0.5518675446510315
+            }
+          }
+        },
+        {
+          "id": 9370,
+          "networkId": 4,
+          "operatorId": 67,
+          "ref": "TBM::Vehicle:1304",
+          "type": "TRAMWAY",
+          "number": "1304",
+          "designation": "Alstom Citadis 402",
+          "tcId": 8557,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:59Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T10:40:44Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1304",
+            "position": {
+              "latitude": 44.8430061340332,
+              "longitude": -0.5553683638572693
+            }
+          }
+        },
+        {
+          "id": 64686,
+          "networkId": 4,
+          "operatorId": 67,
+          "ref": "TBM::Vehicle:2514",
+          "type": "TRAMWAY",
+          "number": "2514",
+          "designation": "Alstom Citadis 402",
+          "tcId": 15188,
+          "airConditioning": "PRESENT",
+          "usbPorts": false,
+          "lastSeenAt": "2026-12-11T20:55:54Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:04:23Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2514",
+            "position": {
+              "latitude": 44.83089828491211,
+              "longitude": -0.6010578870773315
+            }
+          }
+        },
+        {
+          "id": 9446,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:2520",
+          "type": "TRAMWAY",
+          "number": "2520",
+          "designation": "Alstom Citadis 402",
+          "tcId": 15194,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:54Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:04:23Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2520",
+            "position": {
+              "latitude": 44.87628936767578,
+              "longitude": -0.5191603302955627
+            }
+          }
+        },
+        {
+          "id": 9768,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:2804",
+          "type": "TRAMWAY",
+          "number": "2804",
+          "designation": "Alstom Citadis 402",
+          "tcId": 15198,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:39Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T05:28:18Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx2804",
+            "position": {
+              "latitude": 44.82984924316406,
+              "longitude": -0.6059046387672424
+            }
+          }
+        },
+        {
+          "id": 10568,
+          "networkId": 4,
+          "operatorId": null,
+          "ref": "TBM::Vehicle:1827",
+          "type": "TRAMWAY",
+          "number": "1827",
+          "designation": "Alstom Citadis 402",
+          "tcId": 19130,
+          "airConditioning": null,
+          "usbPorts": null,
+          "lastSeenAt": "2026-12-11T20:56:59Z",
+          "archivedAt": null,
+          "archivedFor": null,
+          "activity": {
+            "status": "online",
+            "since": "2026-12-11T04:04:18Z",
+            "lineId": 42,
+            "markerId": "TBM::VehicleTracking:ineo-tramx1827",
+            "position": {
+              "latitude": 44.8421745300293,
+              "longitude": -0.6467405557632446
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "selections": [
+    {
+      "id": "stop-group:le haillan rostand",
+      "stop": {
+        "id": "stop-group:le haillan rostand",
+        "name": "Le Haillan Rostand",
+        "lat": 44.858563333333336,
+        "lon": -0.6675949999999999
+      },
+      "directionKey": "le-haillan-rostand",
+      "directionName": "Le Haillan Rostand",
+      "lines": [
+        {
+          "line": {
+            "id": "59",
+            "shortName": "A",
+            "longName": "Tram A",
+            "color": "#831F82",
+            "textColor": "#FFFFFF",
+            "directions": [
+              {
+                "id": "0",
+                "name": "Le Haillan Rostand"
+              },
+              {
+                "id": "1",
+                "name": "La Gardette"
+              }
+            ]
+          },
+          "direction": {
+            "id": "0",
+            "name": "Le Haillan Rostand"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stop-group:la gardette - bassens - carbon-blanc",
+      "stop": {
+        "id": "stop-group:la gardette - bassens - carbon-blanc",
+        "name": "La Gardette - Bassens - Carbon-Blanc",
+        "lat": 44.887668,
+        "lon": -0.517313
+      },
+      "directionKey": "la-gardette",
+      "directionName": "La Gardette",
+      "lines": [
+        {
+          "line": {
+            "id": "59",
+            "shortName": "A",
+            "longName": "Tram A",
+            "color": "#831F82",
+            "textColor": "#FFFFFF",
+            "directions": [
+              {
+                "id": "0",
+                "name": "Le Haillan Rostand"
+              },
+              {
+                "id": "1",
+                "name": "La Gardette"
+              }
+            ]
+          },
+          "direction": {
+            "id": "1",
+            "name": "La Gardette"
+          }
+        }
+      ]
+    }
+  ]
+}
