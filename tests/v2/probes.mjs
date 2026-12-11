@@ -44,6 +44,8 @@ every('Q10.3', async (l, check) => {
     const v = l.point()
     v.activity.directionId = '0'
     v.activity.journeyRef = 'C0'
+    v.activity.confirmed = true
+    Object.assign(v.activity.position, { type: 'GPS', recordedAt: iso(l.now) })
     for (const directionId of order) {
       const rows = await l.poll([v], { directionId })
       check(order + ' sens ' + directionId, ids(rows), directionId === '0' ? ['1'] : [])
@@ -223,7 +225,7 @@ integration('B15', async (check) => {
     l.now = Date.parse(f.position.recordedAt)
     const v = l.point(0, f.vehicle.id)
     v.activity.position = f.position
-    const result = await l.poll([v])
+    const result = await l.track([v])
     if (i === 1) check('9392 saut 25 s', ids(result), [])
     else assert.equal(result.length, 1)
   }
@@ -293,7 +295,7 @@ integration('Q03.2', async (check) => {
   for (const city of cities)
     for (const order of permutations([1, 2, 3])) {
       const l = lab(city)
-      l.network.lines.push({ ...l.line, number: 'X', id: 9000, references:['test:Line:X'] })
+      l.network.lines.push({ ...l.line, number: 'X', id: 9000, references: ['test:Line:X'] })
       const replies = new Map()
       const pending = []
       for (const generation of [1, 2, 3]) {
@@ -306,7 +308,7 @@ integration('Q03.2', async (check) => {
                 replies.set(generation, () => resolve(Response.json([row])))
               })
             : null
-        pending.push(l.poll([], { ...extra, generation }))
+        pending.push(l.track([], { ...extra, generation }))
         await new Promise((resolve) => setImmediate(resolve))
       }
       for (const generation of order) {
@@ -316,7 +318,7 @@ integration('Q03.2', async (check) => {
       const responses = await Promise.all(pending)
       const label = city + ' ' + order
       check(label + ' réponse courante', ids(responses[2]), ['3'])
-      check(label + ' cache A', ids(await l.poll([], { generation: 3 })), ['3'])
+      check(label + ' cache A', ids(await l.track([], { generation: 3 })), ['3'])
       check(
         label + ' historique',
         Array.from(l.api.vehicleDirectionSnapshots.keys(), (k) => k.split(':').at(-1)),
@@ -330,7 +332,7 @@ every('Q11.5', async (l, check) => {
     l.now = start + delta
     check(
       'copie à ' + delta,
-      ids(await l.poll([v], { endToEndBound: 20000, received: start })),
+      ids(await l.timed([v], { endToEndBound: 20000, received: start })),
       delta === 39999 ? ['1'] : [],
     )
   }
@@ -465,17 +467,12 @@ integration('B16', async (check) => {
   })
   for (const frame of read('fixtures/t2c-suivi.json')) {
     const { latitude: lat, longitude: lon } = frame.position
-    const {
-      stopIdPrevious,
-      stopIdNext,
-      progressBetweenStops: t,
-    } = l.api.projectGpsToLine({ lat, lon }, l.request.lineStops, l.request.stopById)
-    const p = shape[+stopIdPrevious],
-      q = shape[+stopIdNext]
-    const distance = Math.hypot(
-      (lat - p.lat - (q.lat - p.lat) * t) * 111132,
-      (lon - p.lon - (q.lon - p.lon) * t) * 111320 * Math.cos((lat * Math.PI) / 180),
-    )
+    // Distance diagnostique sur toutes les occurrences. Aucune sélection de branche.
+    const metres = shape.map((p) => [
+      (p.lon - lon) * 111320 * Math.cos((lat * Math.PI) / 180),
+      (p.lat - lat) * 111132,
+    ])
+    const distance = Math.min(...l.api.project(metres, 0, 0, 10).map((hit) => hit.distance))
     assert(distance < 0.2, 'écart à la forme de test ' + distance)
     l.now = Date.parse(frame.at)
     const row = l.point(0, 51532)

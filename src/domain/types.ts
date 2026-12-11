@@ -55,6 +55,8 @@ export type VehiclePosition = {
   stopIdNext?: string;
   progressBetweenStops?: number;
   timestamp: string;
+  clockErrorMs?: number;
+  expiresAt?: number;
   status?: VehicleStatus;
 };
 

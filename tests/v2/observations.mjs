@@ -215,13 +215,15 @@ forNetworks('Q12.2', async (l, check) => {
   ]) {
     const t = l.now,
       first = l.point(a)
-    await l.poll([first])
+    await l.track([first])
     l.now += 10000
     const older = { ...l.point(10), lastSeenAt: iso(t - 1) }
-    check('retard', ids(await l.poll([older])), [])
+    older.activity.position.recordedAt = iso(t - 1)
+    check('retard', ids(await l.track([older])), [])
     l.now += 10000
     const equal = { ...l.point(b), lastSeenAt: iso(t) }
-    check(a + ' puis ' + b, ids(await l.poll([equal])), a === b ? ['1'] : [])
+    equal.activity.position.recordedAt = iso(t)
+    check(a + ' puis ' + b, ids(await l.track([equal])), a === b ? ['1'] : [])
     l.now += 10000
   }
 })
@@ -229,23 +231,23 @@ forNetworks('Q12.3', async (base, check, city) => {
   for (const kind of ['markerId', 'lineId', 'absence', '31s']) {
     const l = lab(city)
     for (const x of [100, 160, 220]) {
-      await l.poll([l.point(x)])
+      await l.track([l.point(x)])
       l.now += 10000
     }
     if (kind === 'absence') {
-      await l.poll([])
+      await l.track([])
       l.now += 10000
     }
     if (kind === '31s') l.now += 21000
     const row = l.point(100)
     if (kind === 'markerId') row.activity.markerId += '-2'
     if (kind === 'lineId') {
-      l.network.lines.push({ ...l.line, number: 'X', id: 9000, references:['test:Line:X'] })
+      l.network.lines.push({ ...l.line, number: 'X', id: 9000, references: ['test:Line:X'] })
       row.activity.lineId = 9000
-      await l.poll([row], { line: { id: 'X', shortName: 'X' } })
+      await l.track([row], { line: { id: 'X', shortName: 'X' } })
       l.now += 10000
     }
-    const result = await l.poll([kind === 'lineId' ? l.point(100) : row])
+    const result = await l.track([kind === 'lineId' ? l.point(100) : row])
     check(
       kind,
       result.map((r) => r.status),
@@ -299,14 +301,14 @@ integration('Q14.3', async (check) => {
 })
 forNetworks('Q16.3', async (l, check) => {
   for (const x of [100, 220]) {
-    await l.poll([l.point(x)])
+    await l.track([l.point(x)])
     l.now += 10000
   }
-  check('absence', ids(await l.poll([])), [])
+  check('absence', ids(await l.track([])), [])
   l.now += 10000
   check(
     'retour',
-    (await l.poll([l.point(100)])).map((r) => r.status),
+    (await l.track([l.point(100)])).map((r) => r.status),
     ['UNKNOWN'],
   )
 })

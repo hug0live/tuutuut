@@ -13,60 +13,8 @@ export function vector(id, capability, events, cityList = cities) {
   assert.equal(group.capability, capability)
   for (const city of cityList) group.series.push({ city, events })
 }
-export function witness(city) {
-  const [networkId, lineId, route] = profiles[city]
-  return {
-    networkId,
-    lineId,
-    route,
-    revision: 'r',
-    validFrom: '20261201',
-    validTo: '20261231',
-    now: start,
-    budgetMs: 60000,
-    maxGapMs: 30000,
-    maxSpeed: 20,
-    radius: 10,
-    errorM: 10,
-    shape: [
-      [0, 0],
-      [900, 0],
-      [1000, 0],
-    ],
-    certified: true,
-    active: true,
-    archivedAt: null,
-    vehicleId: 1,
-    ref: 'V1',
-    markerId: 'M1',
-    status: 'online',
-    journeyRef: 'C0',
-    serviceDate: '2026-12-11',
-    pathRef: 'S0',
-    direction: '0',
-    destination: 'T',
-    position: { type: 'GPS', recordedAt: iso(start), x: 220, y: 0 },
-    target: { stopRef: 'P', stopOrder: 2, x: 900 },
-    calls: [
-      {
-        stopRef: 'P',
-        stopOrder: 2,
-        callStatus: 'SCHEDULED',
-        realtime: true,
-        expectedTime: iso(start + 90000),
-        flags: [],
-      },
-    ],
-    board: {
-      at: iso(start),
-      stopRef: 'P',
-      tracked: true,
-      realtime: true,
-      journeyId: 'M1',
-      expectedTime: iso(start + 90000),
-    },
-  }
-}
+import {witness} from './witness.mjs'
+export {witness}
 export const positive = [
   [
     { op: 'publish', patch: {} },

@@ -34,3 +34,16 @@ test('mutualisation, expiration et suspension HTTP', async () => {
   await http.get(path, 'r', 5000)
   assert.equal(l.requests.length, 3)
 })
+test('trois mesures, retournement, erreur temporelle et mesure future', () => {
+  const api = lab().api
+  const book = new api.Tracks({ maxGapMs: 30000, errorM: 10, maxSpeed: 20 })
+  for (const [i, x] of [100, 160, 220, 160].entries()) {
+    const t = i * 10000
+    const r = book.observe('v', { episode: 'C', x, y: 0, s: x, window: [t, t] })
+    assert.equal(r.inferredDirection, i === 2 ? 'forward' : 'unknown')
+    assert.equal(r.conflict, i === 3)
+  }
+  assert.equal(api.windowOf('2026-02-31T12:00:00Z'), null)
+  assert.equal(api.fresh([0, 2], 1, 60000), false)
+  assert.equal(api.fresh([0, 2], 60000, 60000), false)
+})

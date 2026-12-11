@@ -1,3 +1,4 @@
+import { fresh, windowOf } from '../engine/motion'
 import { getProjectedStopById, type LineProjection } from "./lineProjection";
 import type { VehiclePosition } from "./types";
 
@@ -32,8 +33,8 @@ function getClusterSlot(index: number): ClusterSlot {
 }
 
 export function isVehicleFresh(vehicle: VehiclePosition, nowMs: number): boolean {
-  const age = nowMs - Date.parse(vehicle.timestamp);
-  return Number.isFinite(age) && age >= -120_000 && age < 300_000;
+  return fresh(windowOf(vehicle.timestamp,vehicle.clockErrorMs),nowMs,60000)
+    && (vehicle.expiresAt===undefined || nowMs<vehicle.expiresAt);
 }
 
 export function isVehicleVisible(

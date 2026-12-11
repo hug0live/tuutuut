@@ -4,6 +4,7 @@ import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { isDeepStrictEqual } from 'node:util'
 import assert from 'node:assert/strict'
+import { witness } from './witness.mjs'
 
 export const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url)))
 export const cities = ['tcl', 't2c', 'tbm']
@@ -73,6 +74,8 @@ const bundle = await build({
     export * from './src/domain/vehiclePositioning'
     export * from './src/engine/acquisition'
     export * from './src/engine/bindings'
+    export * from './src/engine/motion'
+    export * from './src/engine/verification'
   `,
     resolveDir: process.cwd(),
   },
@@ -93,7 +96,7 @@ const bundle = await build({
       setup(b) {
         const exports = {
           transportAdapter: 'isServiceActive,buildDateFromSeconds',
-          busTrackerProvider: 'projectGpsToLine,estimateVehicleDirection,vehicleDirectionSnapshots',
+          busTrackerProvider: 'estimateVehicleDirection,vehicleDirectionSnapshots',
           CombinedStopDiagram:
             'filterOverlappingTheoreticalArrivals,dedupeRealtimeArrivals,toEstimatedArrival,buildCanonicalStops',
         }
@@ -171,7 +174,7 @@ export function lab(city = 't2c', time = start) {
     Map,
     Set,
   })
-  const api = module.exports
+  const api = { ...module.exports }
   const normalizeLineReference =
     api['normalize' + city[0].toUpperCase() + city.slice(1) + 'RealtimeLineReference']
   const adapter = api.createTransportAdapter({
@@ -246,7 +249,7 @@ export function lab(city = 't2c', time = start) {
         .find((c) => profiles[c][0] === extra.networkId)
         .toUpperCase()
     return feed.list(binding, undefined, extra.generation).catch((e) => {
-      if (e.code === 'CANCELLED' || e.code === 'STALE') return { candidates: [] }
+      if (e.code === 'CANCELLED' || e.code === 'STALE') return { candidates: [], stale: true }
       throw e
     })
   }
@@ -254,14 +257,77 @@ export function lab(city = 't2c', time = start) {
     const { candidates } = await acquire(rows, extra)
     return candidates
   }
+  const profile = witness(city)
+  const tracks = new api.Tracks(profile)
+  api.vehicleDirectionSnapshots = tracks.snapshots
+  api.estimateVehicleDirection = (key, x, time) => {
+    const t = api.windowOf(time)
+    const result = tracks.observe(key, { episode: key, x: x * 1000, y: 0, s: x * 1000, window: t })
+    return { ...result, status: result.inferredDirection === 'unknown' ? 'UNKNOWN' : 'IN_TRANSIT' }
+  }
+  async function track(rows, extra = {}) {
+    const data = await acquire(rows, extra)
+    if (data.stale) return []
+    return api.follow(
+      tracks,
+      data.candidates,
+      data.candidates[0]?.lineId ?? lineId,
+      request.lineStops,
+      request.stopById,
+      (c) => c.position.window ?? api.windowOf(c.position.recordedAt ?? iso(state.now)),
+      profile.radius,
+    )
+  }
   async function poll(rows = state.rows, extra = {}) {
-    state.rows = rows
-    return api.busTrackerProvider.getVehicles({ ...request, ...extra })
+    const observed = await track(rows, extra)
+    return observed.filter((c) => {
+      const a = c.activity,
+        p = c.position
+      const proof = {
+        ...profile,
+        vehicleId: Number(c.vehicleId),
+        ref: c.ref,
+        markerId: c.marker,
+        networkId: c.networkId,
+        lineId: extra.details?.lineId ?? c.lineId,
+        direction: a.directionId ?? null,
+        journeyRef: a.journeyRef ?? null,
+        pathRef: a.pathRef ?? profile.pathRef,
+        position: { type: p.type, x: observed.length ? c.scalar : NaN, y: 0 },
+        window: api.windowOf(p.recordedAt),
+        expires: state.now + profile.budgetMs,
+        confirmedAt: state.now,
+        served: a.confirmed === true,
+      }
+      const route = { ...profile, limits: profile }
+      return (
+        api.assess(proof, route, new api.Tracks(profile), state.now).admitted &&
+        proof.direction === (extra.directionId ?? request.directionId)
+      )
+    })
+  }
+  async function timed(rows, extra) {
+    const observed = await track(rows, extra)
+    return observed.filter(() =>
+      api.fresh([extra.received - extra.endToEndBound, extra.received], state.now, profile.budgetMs),
+    )
   }
   function passages(vehicles, target = '1') {
     return api.busTrackerProvider.getPassages({ ...request, targetStopIds: new Set([target]) }, vehicles)
   }
-  return Object.assign(state, { api, adapter, request, line, shape, point, candidates, poll, passages })
+  return Object.assign(state, {
+    api,
+    adapter,
+    request,
+    line,
+    shape,
+    point,
+    candidates,
+    track,
+    timed,
+    poll,
+    passages,
+  })
 }
 
 export function timetable(date, seconds, days = '1111111') {
