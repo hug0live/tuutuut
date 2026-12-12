@@ -28,7 +28,7 @@ function coordinates(value: unknown): XY[] {
 
 function observation(runtime: CatalogRuntime, stops: LineStop[], passage: RealtimePassage, raw: unknown, pathValue: unknown, now: number) {
   const src = passage.sourceJourney
-  if (!src || !object(raw) || raw.id !== src.marker || raw.networkId !== src.networkId ||
+  if (!src || !passage.directionId || !object(raw) || raw.id !== src.marker || raw.networkId !== src.networkId ||
       raw.lineId !== src.lineId || (raw.networkRef !== undefined && raw.networkRef !== src.networkRef) ||
       !object(raw.vehicle) || !id(raw.vehicle.id) || raw.hasRealVehicle === false ||
       !text(raw.journeyRef) || !text(raw.pathRef) || !text(raw.serviceDate) ||
