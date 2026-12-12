@@ -76,6 +76,8 @@ const bundle = await build({
     export * from './src/engine/bindings'
     export * from './src/engine/motion'
     export * from './src/engine/verification'
+    export * from './src/engine/forecasts'
+    export * from './src/engine/schedule'
   `,
     resolveDir: process.cwd(),
   },
@@ -95,13 +97,13 @@ const bundle = await build({
       name: 'inspect',
       setup(b) {
         const exports = {
-          transportAdapter: 'isServiceActive,buildDateFromSeconds',
+
           busTrackerProvider: 'estimateVehicleDirection,vehicleDirectionSnapshots',
           CombinedStopDiagram:
             'filterOverlappingTheoreticalArrivals,dedupeRealtimeArrivals,toEstimatedArrival,buildCanonicalStops',
         }
         b.onLoad(
-          { filter: /\/(transportAdapter|busTrackerProvider|CombinedStopDiagram)\.tsx?$/ },
+          { filter: /\/(busTrackerProvider|CombinedStopDiagram)\.tsx?$/ },
           ({ path }) => {
             const key = path.split('/').pop().split('.')[0]
             return {
@@ -177,13 +179,6 @@ export function lab(city = 't2c', time = start) {
   const api = { ...module.exports }
   const normalizeLineReference =
     api['normalize' + city[0].toUpperCase() + city.slice(1) + 'RealtimeLineReference']
-  const adapter = api.createTransportAdapter({
-    networkId,
-    catalogUrl: 'catalog',
-    catalogLabel: city,
-    normalizeLineReference,
-    source: {},
-  })
   const line = state.network.lines.find((l) => l.id === lineId)
   const request = {
     networkId,
@@ -239,6 +234,14 @@ export function lab(city = 't2c', time = start) {
     route: 'X',
     lineId: 9000,
     reference: 'test:Line:X',
+  })
+  const adapter = api.createTransportAdapter({
+    networkId,
+    catalogUrl: 'catalog',
+    catalogLabel: city,
+    normalizeLineReference,
+    source: {},
+    access:{bindings},
   })
   async function acquire(rows, extra) {
     state.rows = rows

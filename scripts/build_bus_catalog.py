@@ -74,6 +74,8 @@ def main() -> int:
         trip_stop_sequences: dict[str, list[tuple[int, str]]] = defaultdict(list)
         theoretical_schedule_by_key: dict[tuple[str, str, str, str], list[int]] = defaultdict(list)
 
+        event_rows = defaultdict(list)
+        frequency_trips = {r["trip_id"] for r in iter_csv_rows(archive, "frequencies.txt")} if "frequencies.txt" in archive.namelist() else set()
         for row in iter_csv_rows(archive, "stop_times.txt"):
             trip_id = row["trip_id"]
 
@@ -83,14 +85,17 @@ def main() -> int:
             trip = trips[trip_id]
             trip_stop_sequences[trip_id].append((int(row["stop_sequence"]), row["stop_id"]))
 
-            departure_time = row.get("departure_time") or row.get("arrival_time")
-
-            if not departure_time:
+            # A template trip is not a departure at its template time.
+            if trip_id in frequency_trips or row.get("timepoint") == "0":
                 continue
-
-            theoretical_schedule_by_key[
-                (trip.route_id, trip.direction_id, row["stop_id"], trip.service_id)
-            ].append(parse_gtfs_time_to_seconds(departure_time))
+            departure = row.get("departure_time") if row.get("pickup_type") in (None, "", "0") else None
+            arrival = row.get("arrival_time") if row.get("drop_off_type") in (None, "", "0") else None
+            key = (trip.route_id, trip.direction_id, row["stop_id"], trip.service_id)
+            event_rows[key].append((trip_id, int(row["stop_sequence"]),
+                                    parse_gtfs_time_to_seconds(departure) if departure else None,
+                                    parse_gtfs_time_to_seconds(arrival) if arrival else None))
+            if departure:
+                theoretical_schedule_by_key[key].append(parse_gtfs_time_to_seconds(departure))
 
         pattern_counter: Counter[tuple[str, str, str, tuple[str, ...]]] = Counter()
         direction_name_counter: Counter[tuple[str, str, str]] = Counter()
@@ -126,7 +131,7 @@ def main() -> int:
 
         lines: list[dict[str, object]] = []
         patterns_by_route: dict[str, list[dict[str, object]]] = defaultdict(list)
-        used_service_ids = {service_id for _, _, _, service_id in theoretical_schedule_by_key.keys()}
+        used_service_ids = {service_id for _, _, _, service_id in event_rows.keys()}
 
         for (route_id, direction_id, headsign, stop_ids), trip_count in pattern_counter.items():
             pattern_signature = f"{headsign}|{';'.join(stop_ids)}"
@@ -200,7 +205,7 @@ def main() -> int:
         services: list[dict[str, object]] = []
         service_index_by_id: dict[str, int] = {}
 
-        for row in iter_csv_rows(archive, "calendar.txt"):
+        for row in (iter_csv_rows(archive, "calendar.txt") if "calendar.txt" in archive.namelist() else []):
             service_id = row["service_id"]
 
             if service_id not in used_service_ids:
@@ -228,15 +233,23 @@ def main() -> int:
 
         exceptions: dict[str, dict[str, list[int]]] = defaultdict(lambda: {"add": [], "remove": []})
 
-        for row in iter_csv_rows(archive, "calendar_dates.txt"):
+        for row in (iter_csv_rows(archive, "calendar_dates.txt") if "calendar_dates.txt" in archive.namelist() else []):
             service_id = row["service_id"]
 
-            if service_id not in service_index_by_id:
+            if service_id not in used_service_ids:
                 continue
+            if service_id not in service_index_by_id:
+                service_index_by_id[service_id] = len(services)
+                services.append(dict(id=service_id, days="0000000", startDate=row["date"], endDate=row["date"]))
 
             service_index = service_index_by_id[service_id]
             exception_bucket = "add" if row["exception_type"] == "1" else "remove"
             exceptions[row["date"]][exception_bucket].append(service_index)
+
+        events = defaultdict(list)
+        for (route, direction, stop, service), rows in event_rows.items():
+            index = service_index_by_id[service]
+            events[f"{route}|{direction}|{stop}"].extend([index, *r] for r in rows)
 
         stop_schedules: dict[str, list[list[object]]] = defaultdict(list)
 
@@ -263,6 +276,7 @@ def main() -> int:
             "services": services,
             "exceptions": exceptions,
             "stopSchedules": stop_schedules,
+            "events": events,
         },
     }
 

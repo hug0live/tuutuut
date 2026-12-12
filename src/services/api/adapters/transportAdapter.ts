@@ -1,399 +1,69 @@
-import type { RealtimePassageRequest, TransportAdapter } from "../tclClient";
-import type {
-  AdapterSourceInfo,
-  Line,
-  LineStop,
-  RealtimePassage,
-  Stop,
-  VehiclePosition
-} from "../../../domain/types";
-import {
-  createCatalogApi,
-  type CatalogRuntime,
-  type TheoreticalService,
-  type TheoreticalTimetables,
-  normalizeCatalogText,
-  resolveStopIds
-} from "../catalogRuntime";
-import { busTrackerProvider } from "../../realtime/busTrackerProvider";
+import type { TransportAdapter } from '../tclClient'
+import type { AdapterSourceInfo } from '../../../domain/types'
+import { createCatalogApi, normalizeCatalogText } from '../catalogRuntime'
+import { QualifiedProvider } from '../../../engine/provider'
+import { networkAccess, type Access } from '../../../engine/access'
+import { schedule, withCoverage } from '../../../engine/schedule'
 
 type TransportAdapterConfig = {
-  catalogUrl: string;
-  catalogLabel: string;
-  networkId: number;
-  normalizeLineReference: (value: string) => string;
-  source: AdapterSourceInfo;
-};
+  catalogUrl: string
+  catalogLabel: string
+  networkId: number
+  normalizeLineReference: (value: string) => string
+  source: AdapterSourceInfo
+  access?: Access
+}
 
 export function normalizeTclRealtimeLineReference(value: string): string {
-  return normalizeIdentifier(value).replace(/^tclline/, "");
+  return normalizeIdentifier(value).replace(/^tclline/, '')
 }
 
 export function normalizeT2cRealtimeLineReference(value: string): string {
-  return normalizeIdentifier(value).replace(/^[a-z0-9]*line/, "");
+  return normalizeIdentifier(value).replace(/^[a-z0-9]*line/, '')
 }
 
 export function normalizeTbmRealtimeLineReference(value: string): string {
-  return normalizeIdentifier(value).replace(/^tbmline/, "");
+  return normalizeIdentifier(value).replace(/^tbmline/, '')
 }
 
 function normalizeText(value: string): string {
-  return normalizeCatalogText(value);
+  return normalizeCatalogText(value)
 }
 
 function normalizeIdentifier(value: string): string {
-  return normalizeText(value).replace(/[^a-z0-9]+/g, "");
-}
-
-function findAnchorIndex(fullLineStops: LineStop[], displayedLineStops: LineStop[]): number | null {
-  const anchorStop = displayedLineStops.at(-1);
-
-  if (!anchorStop) {
-    return null;
-  }
-
-  const exactIndex = fullLineStops.findIndex((stop) => stop.stopId === anchorStop.stopId);
-
-  if (exactIndex >= 0) {
-    return exactIndex;
-  }
-
-  const normalizedAnchorName = anchorStop.stopName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr-FR");
-  const nameMatches = fullLineStops
-    .map((stop, index) => ({
-      index,
-      isMatch: stop.stopName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr-FR") === normalizedAnchorName
-    }))
-    .filter((entry) => entry.isMatch)
-    .map((entry) => entry.index);
-
-  return nameMatches.at(-1) ?? null;
-}
-
-function filterVehiclesAtOrBeforeAnchor(
-  vehicles: VehiclePosition[],
-  fullLineStops: LineStop[],
-  displayedLineStops: LineStop[]
-): VehiclePosition[] {
-  const anchorIndex = findAnchorIndex(fullLineStops, displayedLineStops);
-
-  if (anchorIndex === null) {
-    return vehicles;
-  }
-
-  const stopIndexById = new Map(fullLineStops.map((stop, index) => [stop.stopId, index]));
-
-  return vehicles.filter((vehicle) => {
-    const previousIndex = vehicle.stopIdPrevious ? stopIndexById.get(vehicle.stopIdPrevious) : undefined;
-    const nextIndex = vehicle.stopIdNext ? stopIndexById.get(vehicle.stopIdNext) : undefined;
-
-    if ((previousIndex ?? -1) > anchorIndex || (nextIndex ?? -1) > anchorIndex) {
-      return false;
-    }
-
-    if (previousIndex === anchorIndex && nextIndex === undefined && vehicle.status !== "STOPPED") {
-      return false;
-    }
-
-    return true;
-  });
-}
-
-function mapPassageTypeToStatus(sourceType: "REALTIME" | "THEORETICAL", expectedAt: string, nowMs: number): RealtimePassage["status"] {
-  const secondsAway = Math.max(0, Math.round((Date.parse(expectedAt) - nowMs) / 1000));
-
-  if (secondsAway <= 45) {
-    return "DUE";
-  }
-
-  if (sourceType === "REALTIME" || secondsAway <= 180) {
-    return "APPROACHING";
-  }
-
-  return "SCHEDULED";
-}
-
-function formatLocalDateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, "0");
-  const day = `${date.getDate()}`.padStart(2, "0");
-  return `${year}${month}${day}`;
-}
-
-function getWeekdayIndex(date: Date): number {
-  const day = date.getDay();
-  return day === 0 ? 6 : day - 1;
-}
-
-function isServiceActive(
-  service: TheoreticalService,
-  dateKey: string,
-  weekdayIndex: number,
-  timetables: TheoreticalTimetables
-): boolean {
-  const dayExceptions = timetables.exceptions[dateKey];
-  const serviceIndex = timetables.services.findIndex((candidate) => candidate.id === service.id);
-
-  if (serviceIndex >= 0) {
-    if (dayExceptions?.remove.includes(serviceIndex)) {
-      return false;
-    }
-
-    if (dayExceptions?.add.includes(serviceIndex)) {
-      return true;
-    }
-  }
-
-  if (dateKey < service.startDate || dateKey > service.endDate) {
-    return false;
-  }
-
-  return service.days.charAt(weekdayIndex) === "1";
-}
-
-function buildDateFromSeconds(baseDate: Date, totalSeconds: number): Date {
-  const nextDate = new Date(
-    baseDate.getFullYear(),
-    baseDate.getMonth(),
-    baseDate.getDate(),
-    0,
-    0,
-    0,
-    0
-  );
-  nextDate.setSeconds(totalSeconds);
-  return nextDate;
-}
-
-function lowerBound(values: number[], target: number): number {
-  let low = 0;
-  let high = values.length;
-
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    const middleValue = values[middle] ?? 0;
-
-    if (middleValue < target) {
-      low = middle + 1;
-    } else {
-      high = middle;
-    }
-  }
-
-  return low;
-}
-
-type RealtimePassageContext = {
-  request: RealtimePassageRequest;
-};
-
-function getScheduleKey(lineId: string, directionId: string | undefined, stopId: string): string {
-  return `${lineId}|${directionId ?? "0"}|${stopId}`;
-}
-
-async function buildTheoreticalPassages(
-  stopId: string,
-  contexts: RealtimePassageContext[],
-  loadCatalog: () => Promise<CatalogRuntime>
-): Promise<RealtimePassage[]> {
-  if (contexts.length === 0) {
-    return [];
-  }
-
-  const runtime = await loadCatalog();
-  const timetables = runtime.theoreticalTimetables;
-
-  if (!timetables) {
-    return [];
-  }
-
-  const targetStopIds = resolveStopIds(runtime, stopId);
-  const nowMs = Date.now();
-  const nowDate = new Date(nowMs);
-  const results: RealtimePassage[] = [];
-  const seenKeys = new Set<string>();
-
-  for (let offsetDays = 0; offsetDays <= 1; offsetDays += 1) {
-    const serviceDate = new Date();
-    serviceDate.setHours(0, 0, 0, 0);
-    serviceDate.setDate(serviceDate.getDate() + offsetDays);
-    const dateKey = formatLocalDateKey(serviceDate);
-    const weekdayIndex = getWeekdayIndex(serviceDate);
-    const thresholdSeconds =
-      offsetDays === 0
-        ? nowDate.getHours() * 3600 +
-          nowDate.getMinutes() * 60 +
-          nowDate.getSeconds()
-        : 0;
-
-    contexts.forEach((context) => {
-      targetStopIds.forEach((physicalStopId) => {
-        const scheduleKey = getScheduleKey(context.request.lineId, context.request.directionId, physicalStopId);
-        const scheduleEntries = timetables.stopSchedules[scheduleKey] ?? [];
-
-        scheduleEntries.forEach(([serviceIndex, departures]) => {
-          const service = timetables.services[serviceIndex];
-
-          if (!service || !isServiceActive(service, dateKey, weekdayIndex, timetables)) {
-            return;
-          }
-
-          const departureIndex = lowerBound(departures, thresholdSeconds);
-
-          for (
-            let index = departureIndex;
-            index < Math.min(departureIndex + 3, departures.length);
-            index += 1
-          ) {
-            const departureSeconds = departures[index];
-
-            if (departureSeconds === undefined) {
-              continue;
-            }
-
-            const departureDate = buildDateFromSeconds(serviceDate, departureSeconds);
-            const expectedAt = departureDate.toISOString();
-            const seenKey = `${context.request.lineId}:${context.request.directionId ?? ""}:${physicalStopId}:${expectedAt}`;
-
-            if (seenKeys.has(seenKey)) {
-              continue;
-            }
-
-            seenKeys.add(seenKey);
-            const secondsAway = Math.max(0, Math.round((departureDate.getTime() - nowMs) / 1000));
-
-            results.push({
-              vehicleId: `${context.request.lineId}:${service.id}:${departureSeconds}`,
-              lineId: context.request.lineId,
-              stopId,
-              ...(context.request.directionId ? { directionId: context.request.directionId } : {}),
-              expectedAt,
-              minutesAway: Math.max(0, Math.round(secondsAway / 60)),
-              status: mapPassageTypeToStatus("THEORETICAL", expectedAt, nowMs),
-              sourceType: "THEORETICAL"
-            });
-          }
-        });
-      });
-    });
-
-    if (results.length >= 16) {
-      break;
-    }
-  }
-
-  return results.sort((left, right) => left.expectedAt.localeCompare(right.expectedAt)).slice(0, 16);
+  return normalizeText(value).replace(/[^a-z0-9]+/g, '')
 }
 
 export function createTransportAdapter(config: TransportAdapterConfig): TransportAdapter {
-  const { getCatalogLineStops, getCatalogLinesByStop, loadCatalog, searchCatalogStops } = createCatalogApi(
-    config.catalogUrl,
-    config.catalogLabel
-  );
-  const orderedStopsCache = new Map<string, Promise<LineStop[]>>();
-  const loadOrderedLineStops = (lineId: string, directionId?: string, anchorStopId?: string): Promise<LineStop[]> => {
-    const cacheKey = `${lineId}::${directionId ?? "all"}::${anchorStopId ?? "all"}`;
-    const pendingValue = orderedStopsCache.get(cacheKey) ?? getCatalogLineStops(lineId, directionId, anchorStopId).catch((error) => {
-      orderedStopsCache.delete(cacheKey);
-      throw error;
-    });
-    orderedStopsCache.set(cacheKey, pendingValue);
-    return pendingValue;
-  };
-  const adapter: TransportAdapter = {
-  source: config.source,
-
-  async searchStops(query: string): Promise<Stop[]> {
-    return searchCatalogStops(query);
-  },
-
-  async getLinesByStop(stopId: string): Promise<Line[]> {
-    return getCatalogLinesByStop(stopId);
-  },
-
-  async getLineStops(lineId: string, directionId?: string, anchorStopId?: string): Promise<LineStop[]> {
-    return loadOrderedLineStops(lineId, directionId, anchorStopId);
-  },
-
-  async getRealtimeVehicles(
-    lineId: string,
-    directionId?: string,
-    anchorStopId?: string
-  ): Promise<VehiclePosition[]> {
-    const [{ lineById, stopById }, fullLineStops, displayedLineStops] = await Promise.all([
-      loadCatalog(),
-      loadOrderedLineStops(lineId, directionId),
-      loadOrderedLineStops(lineId, directionId, anchorStopId)
-    ]);
-    const line = lineById.get(lineId);
-
-    if (!line || fullLineStops.length === 0) {
-      return [];
-    }
-
-    const vehicles = await busTrackerProvider.getVehicles({
-      networkId: config.networkId,
-      line,
-      ...(directionId ? { directionId } : {}),
-      lineStops: fullLineStops,
-      stopById,
-      normalizeLineReference: config.normalizeLineReference
-    });
-    return filterVehiclesAtOrBeforeAnchor(vehicles, fullLineStops, displayedLineStops);
-  },
-
-  async getRealtimePassages(stopId: string, requests: RealtimePassageRequest[] = []): Promise<RealtimePassage[]> {
-    const runtime = await loadCatalog();
-    const targetStopIds = new Set(resolveStopIds(runtime, stopId));
-    const candidateRequests: RealtimePassageRequest[] = requests.length > 0
-      ? requests
-      : runtime.lines.flatMap((line) =>
-          line.directions.map<RealtimePassageRequest>((direction) => ({
-            lineId: line.id,
-            directionId: direction.id,
-            directionName: direction.name
-          }))
-        );
-    const requestResults = await Promise.all(
-      candidateRequests.map(async (request) => {
-        const [lineStops, vehicles] = await Promise.all([
-          loadOrderedLineStops(request.lineId, request.directionId, request.anchorStopId),
-          request.vehicles ?? adapter.getRealtimeVehicles(request.lineId, request.directionId, request.anchorStopId).catch(() => [])
-        ]);
-        const line = runtime.lineById.get(request.lineId);
-        const realtimePassages = line
-          ? await busTrackerProvider.getPassages({
-              networkId: config.networkId,
-              line,
-              ...(request.directionId ? { directionId: request.directionId } : {}),
-              lineStops,
-              stopById: runtime.stopById,
-              normalizeLineReference: config.normalizeLineReference,
-              targetStopIds
-            }, vehicles)
-          : [];
-
-        return {
-          context: {
-            request
-          },
-          realtimePassages
-        };
-      })
-    );
-    const theoreticalPassages = await buildTheoreticalPassages(
-      stopId,
-      requestResults.map((result) => result.context),
-      loadCatalog
-    );
-
-    return requestResults
-      .flatMap((result) => result.realtimePassages)
-      .concat(theoreticalPassages)
-      .sort((left, right) => left.expectedAt.localeCompare(right.expectedAt))
-      .slice(0, 16);
+  const catalog = createCatalogApi(config.catalogUrl, config.catalogLabel)
+  const busTrackerProvider = new QualifiedProvider(config.networkId, config.access ?? networkAccess)
+  return {
+    source: config.source,
+    searchStops: catalog.searchCatalogStops,
+    getLinesByStop: catalog.getCatalogLinesByStop,
+    getLineStops: catalog.getCatalogLineStops,
+    async getRealtimeVehicles(lineId, directionId, anchorStopId, signal) {
+      const runtime = await catalog.loadCatalog()
+      if (!runtime.lineById.has(lineId)) return []
+      const stops = await catalog.getCatalogLineStops(lineId, directionId, anchorStopId)
+      if (anchorStopId && !stops.length) return []
+      return busTrackerProvider.getVehicles(lineId, directionId, stops, signal)
+    },
+    async getRealtimePassages(stopId, requests = []) {
+      const runtime = await catalog.loadCatalog()
+      const rows = await Promise.all(
+        requests.map(async (req) => {
+          if (!req.vehicles)
+            await this.getRealtimeVehicles(req.lineId, req.directionId, req.anchorStopId).catch(() => [])
+          return busTrackerProvider.getPassages(req.lineId, stopId, Date.now())
+        }),
+      )
+      const planned = schedule(runtime, stopId, requests, Date.now())
+      if (!rows.some((x) => x.length)) return planned
+      return withCoverage(
+        [...rows.flat(), ...planned].sort((a, b) => a.expectedAt.localeCompare(b.expectedAt)).slice(0, 16),
+        'AVAILABLE',
+      )
+    },
   }
-  };
-
-  return adapter;
 }

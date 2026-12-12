@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lab, cities, capture, profiles } from './lab.mjs'
+import { lab, cities, capture, profiles, read } from './lab.mjs'
 
 test('les neuf lots ne deviennent pas des mesures à la normalisation', () => {
   for (const city of cities) {
@@ -46,4 +46,12 @@ test('trois mesures, retournement, erreur temporelle et mesure future', () => {
   assert.equal(api.windowOf('2026-02-31T12:00:00Z'), null)
   assert.equal(api.fresh([0, 2], 1, 60000), false)
   assert.equal(api.fresh([0, 2], 60000, 60000), false)
+})
+test('le tableau expire à sa propre échéance et conserve les entrées non suivies', () => {
+  const l = lab('tbm')
+  const board = read('fixtures/tbm-quai.json').event.stopDepartures.departures
+  const get = (ms) => l.api.departures(board, 4, 42, board.stopPointRef, Date.parse(board.at) + ms, 60000)
+  assert.equal(get(1).length, 6)
+  assert.equal(get(59999).filter((r) => r.source === 'BT' && !r.marker).length, 3)
+  assert.equal(get(60000).length, 0)
 })

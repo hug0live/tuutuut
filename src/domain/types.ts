@@ -63,7 +63,11 @@ export type VehiclePosition = {
 export type RealtimePassageStatus = "DUE" | "APPROACHING" | "SCHEDULED";
 
 export type RealtimePassage = {
-  vehicleId: string;
+  vehicleId?: string;
+  tripId?: string;
+  stopSequence?: number;
+  serviceDate?: string;
+  expiresAt?: number;
   lineId: string;
   stopId: string;
   directionId?: string;

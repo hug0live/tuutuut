@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { estimateArrivals, type EstimatedArrival } from "../domain/arrivalEstimation";
+import type { EstimatedArrival } from "../domain/arrivalEstimation";
 import { projectLineStops } from "../domain/lineProjection";
 import { normalizeSlugText } from "../domain/text";
 import { isVehicleVisible, positionVehicles } from "../domain/vehiclePositioning";
@@ -56,7 +56,7 @@ const initialState: CombinedStopDiagramState = {
   error: null,
   updatedAt: null
 };
-const THEORETICAL_OVERLAP_WINDOW_SECONDS = 90;
+
 const DESKTOP_STOP_LABEL_MIN_GAP = 86;
 const MOBILE_STOP_LABEL_MIN_GAP = 150;
 
@@ -70,6 +70,7 @@ function formatTime(timestamp: string | null): string {
   }
 
   return new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit"
@@ -352,15 +353,18 @@ function getLatestUpdatedAt(timestamps: Array<string | null | undefined>): strin
 function toEstimatedArrival(passage: RealtimePassage, nowMs: number): EstimatedArrival | null {
   const expectedAtMs = Date.parse(passage.expectedAt);
 
-  if (!Number.isFinite(expectedAtMs) || expectedAtMs < nowMs - 30_000) {
+  if (!Number.isFinite(expectedAtMs) || expectedAtMs <= nowMs || (passage.expiresAt !== undefined && passage.expiresAt <= nowMs)) {
     return null;
   }
 
   const secondsAway = Math.max(0, Math.round((expectedAtMs - nowMs) / 1000));
 
   return {
-    vehicleId: passage.vehicleId,
+    ...(passage.vehicleId ? {vehicleId: passage.vehicleId} : {}),
     lineId: passage.lineId,
+    ...(passage.tripId ? {tripId: passage.tripId} : {}),
+    ...(passage.serviceDate ? {serviceDate:passage.serviceDate} : {}),
+    ...(passage.stopSequence!==undefined ? {stopSequence:passage.stopSequence} : {}),
     secondsAway,
     minutesAway: Math.max(0, Math.round(secondsAway / 60)),
     expectedAt: new Date(expectedAtMs).toISOString(),
@@ -370,51 +374,18 @@ function toEstimatedArrival(passage: RealtimePassage, nowMs: number): EstimatedA
 }
 
 function filterOverlappingTheoreticalArrivals(arrivals: CombinedNextArrival[]): CombinedNextArrival[] {
-  return arrivals.filter((arrival) => {
-    if (arrival.sourceType !== "THEORETICAL") {
-      return true;
-    }
-
-    return !arrivals.some((candidate) => {
-      if (candidate.sourceType !== "REALTIME") {
-        return false;
-      }
-
-      if (candidate.lineId !== arrival.lineId) {
-        return false;
-      }
-
-      return Math.abs(candidate.secondsAway - arrival.secondsAway) <= THEORETICAL_OVERLAP_WINDOW_SECONDS;
-    });
-  });
-}
-
-function buildArrivalVehicleKey(arrival: Pick<EstimatedArrival, "lineId" | "vehicleId">): string {
-  return `${arrival.lineId}:${arrival.vehicleId}`;
+  // Des heures proches ne prouvent jamais que deux courses sont identiques.
+  return arrivals;
 }
 
 function dedupeRealtimeArrivals(arrivals: CombinedNextArrival[]): CombinedNextArrival[] {
-  const bestArrivalByVehicleKey = new Map<string, CombinedNextArrival>();
-
-  arrivals.forEach((arrival) => {
-    if (arrival.sourceType !== "REALTIME") {
-      return;
-    }
-
-    const vehicleKey = buildArrivalVehicleKey(arrival);
-    const currentBestArrival = bestArrivalByVehicleKey.get(vehicleKey);
-
-    if (!currentBestArrival || arrival.secondsAway < currentBestArrival.secondsAway) {
-      bestArrivalByVehicleKey.set(vehicleKey, arrival);
-    }
-  });
-
-  return arrivals.filter((arrival) => {
-    if (arrival.sourceType !== "REALTIME") {
-      return true;
-    }
-
-    return bestArrivalByVehicleKey.get(buildArrivalVehicleKey(arrival)) === arrival;
+  const seen = new Set<string>();
+  return arrivals.filter(row=>{
+    if(row.sourceType!=="REALTIME" || !row.tripId) return true;
+    const key=JSON.stringify([row.lineId,row.tripId,row.serviceDate,row.stopSequence,row.expectedAt]);
+    if(seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
 }
 
@@ -427,9 +398,7 @@ function formatArrivalValue(arrival: EstimatedArrival | null, loading: boolean, 
     return error ? "Indispo" : "--";
   }
 
-  if (arrival.secondsAway <= 20 || arrival.status === "DUE") {
-    return "À l’approche";
-  }
+  if (arrival.sourceType === "THEORETICAL") return formatExpectedTime(arrival.expectedAt);
 
   if (arrival.secondsAway < 60) {
     return `${Math.max(1, Math.round(arrival.secondsAway))} s`;
@@ -440,6 +409,7 @@ function formatArrivalValue(arrival: EstimatedArrival | null, loading: boolean, 
 
 function formatExpectedTime(timestamp: string): string {
   return new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
     hour: "2-digit",
     minute: "2-digit"
   }).format(new Date(timestamp));
@@ -696,43 +666,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           .sort((left, right) => left.secondsAway - right.secondsAway)
       )
     );
-    const fallbackArrivals = state.lines
-      .map((selectionLine) => {
-        return estimateArrivals(selectionLine.lineStops, selectionLine.vehicles, nowMs).map((arrival) => ({
-          ...arrival,
-          lineShortName: selectionLine.line.shortName,
-          lineColor: selectionLine.line.color ?? "#0b7a75",
-          textColor: selectionLine.line.textColor ?? "#ffffff"
-        }));
-      })
-      .flat()
-      .sort((left, right) => left.secondsAway - right.secondsAway);
-    const combinedArrivals = [...arrivalsFromPassages];
-    const seenArrivalKeys = new Set(
-      arrivalsFromPassages.map((arrival) => `${arrival.lineId}:${arrival.vehicleId}:${arrival.expectedAt}`)
-    );
-    const seenRealtimeVehicleKeys = new Set(
-      arrivalsFromPassages
-        .filter((arrival) => arrival.sourceType === "REALTIME")
-        .map((arrival) => buildArrivalVehicleKey(arrival))
-    );
-
-    fallbackArrivals.forEach((arrival) => {
-      if (arrival.sourceType === "REALTIME" && seenRealtimeVehicleKeys.has(buildArrivalVehicleKey(arrival))) {
-        return;
-      }
-
-      const arrivalKey = `${arrival.lineId}:${arrival.vehicleId}:${arrival.expectedAt}`;
-
-      if (seenArrivalKeys.has(arrivalKey)) {
-        return;
-      }
-
-      seenArrivalKeys.add(arrivalKey);
-      combinedArrivals.push(arrival);
-    });
-
-    return dedupeRealtimeArrivals(combinedArrivals).sort((left, right) => left.secondsAway - right.secondsAway);
+    return arrivalsFromPassages;
   }, [nowMs, selection.lines, state.lines, state.passages]);
   const nextArrival = arrivalCandidates[0] ?? null;
   const followingArrival = arrivalCandidates[1] ?? null;

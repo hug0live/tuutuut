@@ -2,7 +2,10 @@ import { isVehicleFresh } from "./vehiclePositioning";
 import type { LineStop, RealtimePassageStatus, VehiclePosition } from "./types";
 
 export type EstimatedArrival = {
-  vehicleId: string;
+  vehicleId?: string;
+  tripId?: string;
+  serviceDate?:string;
+  stopSequence?:number;
   lineId: string;
   secondsAway: number;
   minutesAway: number;

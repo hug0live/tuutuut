@@ -12,6 +12,7 @@ export type RealtimePassageRequest = {
   directionId?: string;
   directionName?: string;
   anchorStopId?: string;
+  mode?: "arrivals"|"departures";
   vehicles?: VehiclePosition[];
 };
 
@@ -20,6 +21,6 @@ export interface TransportAdapter {
   searchStops(query: string): Promise<Stop[]>;
   getLinesByStop(stopId: string): Promise<Line[]>;
   getLineStops(lineId: string, directionId?: string, anchorStopId?: string): Promise<LineStop[]>;
-  getRealtimeVehicles(lineId: string, directionId?: string, anchorStopId?: string): Promise<VehiclePosition[]>;
+  getRealtimeVehicles(lineId: string, directionId?: string, anchorStopId?: string,signal?:AbortSignal): Promise<VehiclePosition[]>;
   getRealtimePassages(stopId: string, requests?: RealtimePassageRequest[]): Promise<RealtimePassage[]>;
 }

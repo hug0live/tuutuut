@@ -46,6 +46,7 @@ export type TheoreticalService = {
 };
 
 export type TheoreticalTimetables = {
+  events?: Record<string, [number,string,number,number|null,number|null][]>;
   services: TheoreticalService[];
   exceptions: Record<
     string,

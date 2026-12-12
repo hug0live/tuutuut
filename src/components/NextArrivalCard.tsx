@@ -28,9 +28,7 @@ function formatEtaValue(arrival: EstimatedArrival | null, loading: boolean, erro
     return error ? "Indispo" : "--";
   }
 
-  if (arrival.secondsAway <= 20 || arrival.status === "DUE") {
-    return "À l’approche";
-  }
+  if (arrival.sourceType === "THEORETICAL") return formatExpectedTime(arrival.expectedAt);
 
   if (arrival.secondsAway < 60) {
     return `${Math.max(1, Math.round(arrival.secondsAway))} s`;
@@ -42,6 +40,7 @@ function formatEtaValue(arrival: EstimatedArrival | null, loading: boolean, erro
 
 function formatExpectedTime(timestamp: string): string {
   return new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
     hour: "2-digit",
     minute: "2-digit"
   }).format(new Date(timestamp));
