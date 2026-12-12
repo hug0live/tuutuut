@@ -412,7 +412,7 @@ integration('Q20.4', async (check) => {
       new Promise((resolve) => {
         release = () => resolve(Response.json(old))
       })
-    const outstanding = l.adapter.searchStops('Parc')
+    const outstanding = attempt(()=>l.adapter.searchStops('Parc'))
     await new Promise((resolve) => setImmediate(resolve))
     if (!late) {
       release()
@@ -420,9 +420,11 @@ integration('Q20.4', async (check) => {
     }
     delete l.respond
     l.catalog = next
+    l.adapter.invalidate()
     const latest = l.adapter.searchStops('Nouveau')
     if (late) release()
-    await outstanding
+    const previous=await outstanding
+    check('sort de la requête r',late?previous.code:previous.value?.length,late?'STALE':1)
     check(
       'r tardive=' + late,
       (await latest).map((s) => s.name),

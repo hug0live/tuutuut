@@ -1,3 +1,4 @@
+import {Rejected} from "../../engine/acquisition";
 import type { Line, LineDirection, LineStop, Stop } from "../../domain/types";
 import { normalizeSearchText } from "../../domain/text";
 
@@ -172,12 +173,19 @@ export function truncatePatternAtAnchor(pattern: CatalogPattern, anchorStopIds: 
 export function createCatalogApi(catalogUrl: string, sourceLabel: string) {
   let catalogPromise: Promise<CatalogRuntime> | null = null;
 
+  let generation=0
+  let loadedAt=0
+  function invalidate(){
+    generation++
+    catalogPromise=null
+  }
   async function loadCatalog(): Promise<CatalogRuntime> {
-    if (catalogPromise) {
-      return catalogPromise;
-    }
-
-    catalogPromise = fetch(catalogUrl)
+    if(catalogPromise && (Date.now()<loadedAt || Date.now()-loadedAt>=86400000)) invalidate()
+    if(catalogPromise)return catalogPromise
+    const token=generation
+    loadedAt=Date.now()
+    const signal=AbortSignal.timeout(8000)
+    catalogPromise = fetch(catalogUrl,{signal,cache:"no-cache"})
       .then(async (response) => {
         if (!response.ok) {
           throw new Error(`HTTP ${response.status} while loading ${sourceLabel}`);
@@ -186,6 +194,12 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string) {
         return (await response.json()) as Catalog;
       })
       .then((catalog) => {
+        if(signal.aborted||token!==generation)throw new Rejected('STALE')
+        const source=catalog.source as Record<string,unknown>|undefined
+        const schedules=catalog.theoreticalTimetables
+        if(!Array.isArray(catalog.lines)||!Array.isArray(catalog.stops)||
+          (schedules&&(!schedules.exceptions||!schedules.stopSchedules||!Array.isArray(schedules.services)))||
+          (source&&('checksum' in source||source.binding===null||source.mode!==undefined&&!['BUS','TRAMWAY','TROLLEYBUS','FERRY'].includes(String(source.mode)))))throw new Rejected('SCHEMA')
         const physicalStops = catalog.stops.map<Stop>((stop) => ({
           id: stop.id,
           name: stop.name,
@@ -253,7 +267,7 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string) {
         };
       })
       .catch((error: unknown) => {
-        catalogPromise = null;
+        if(token===generation)catalogPromise = null;
         throw error;
       });
 
@@ -329,7 +343,7 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string) {
   }
 
   return {
-    loadCatalog,
+    invalidate,loadCatalog,
     searchCatalogStops,
     getCatalogLinesByStop,
     getCatalogLineStops

@@ -47,7 +47,7 @@ if (browserIds.some(wanted)) {
 
 const driver = process.env.TUUTUUT_V2_DRIVER
   ? await import(pathToFileURL(process.env.TUUTUUT_V2_DRIVER))
-  : null
+  : await import('./driver.mjs')
 if (driver) {
   const ctrl = checks()
   await execute(

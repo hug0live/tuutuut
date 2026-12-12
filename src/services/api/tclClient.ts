@@ -17,6 +17,7 @@ export type RealtimePassageRequest = {
 };
 
 export interface TransportAdapter {
+  invalidate():void;
   readonly source: AdapterSourceInfo;
   searchStops(query: string): Promise<Stop[]>;
   getLinesByStop(stopId: string): Promise<Line[]>;

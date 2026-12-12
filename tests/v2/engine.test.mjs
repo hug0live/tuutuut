@@ -1,3 +1,4 @@
+import { witness } from './witness.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lab, cities, capture, profiles, read } from './lab.mjs'
@@ -54,4 +55,19 @@ test('le tableau expire à sa propre échéance et conserve les entrées non sui
   assert.equal(get(1).length, 6)
   assert.equal(get(59999).filter((r) => r.source === 'BT' && !r.marker).length, 3)
   assert.equal(get(60000).length, 0)
+})
+test('révocation et reconnexion invalident le cache et le flux précédent', () => {
+  const l = lab(),
+    profile = witness('t2c')
+  const session = new l.api.LiveSession({ ...profile, limits: profile })
+  const generation = session.connect('1')
+  const row = { ...profile, served: true, window: [l.now, l.now], confirmedAt: l.now, expires: l.now + 60000 }
+  session.receive(generation, '1', [row], l.now, true)
+  assert.equal(session.current(l.now).points.length, 1)
+  session.revoke(row.markerId)
+  assert.equal(session.current(l.now).points.length, 0)
+  session.connect('2')
+  session.receive(generation, '1', [row], l.now, true)
+  assert.equal(session.events.cache.size, 0)
+  assert.equal(session.current(l.now).points.length, 0)
 })

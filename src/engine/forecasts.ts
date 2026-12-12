@@ -1,5 +1,5 @@
 import { object, text, type Json } from './acquisition'
-import { instant, fresh, windowOf } from './motion'
+import { instant, fresh } from './motion'
 import { occurrence } from './bindings'
 export type Mode = 'arrival' | 'departure'
 export function permitted(call: Json, mode: Mode) {
@@ -33,7 +33,7 @@ export function departures(
   const at = board.at
   if (
     !text(at) ||
-    !fresh(windowOf(at), now, budget) ||
+    !fresh([instant(at), instant(at)], now, budget) ||
     !text(stopRef) ||
     board.stopPointRef !== stopRef ||
     !Array.isArray(board.departures)

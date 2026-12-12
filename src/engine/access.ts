@@ -5,6 +5,12 @@ import type { LineStop } from '../domain/types'
 
 export type Access = {
   bindings: Binding[]
+  board?: (
+    lineId: string,
+    stopId: string,
+    direction: string,
+    now: number,
+  ) => { data: import('./acquisition').Json; ref: string; budget: number } | undefined
   proof?: (
     row: Candidate,
     stops: LineStop[],

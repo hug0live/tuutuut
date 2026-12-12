@@ -68,7 +68,7 @@ const bundle = await build({
     contents: `
     export * from './src/services/api/adapters/transportAdapter'
     export * from './src/services/api/catalogRuntime'
-    export * from './src/services/realtime/busTrackerProvider'
+    export * from './src/engine/provider'
     export * from './src/components/CombinedStopDiagram'
     export * from './src/domain/arrivalEstimation'
     export * from './src/domain/vehiclePositioning'
@@ -78,6 +78,7 @@ const bundle = await build({
     export * from './src/engine/verification'
     export * from './src/engine/forecasts'
     export * from './src/engine/schedule'
+    export * from './src/engine/lifecycle'
   `,
     resolveDir: process.cwd(),
   },
@@ -97,21 +98,16 @@ const bundle = await build({
       name: 'inspect',
       setup(b) {
         const exports = {
-
-          busTrackerProvider: 'estimateVehicleDirection,vehicleDirectionSnapshots',
           CombinedStopDiagram:
             'filterOverlappingTheoreticalArrivals,dedupeRealtimeArrivals,toEstimatedArrival,buildCanonicalStops',
         }
-        b.onLoad(
-          { filter: /\/(busTrackerProvider|CombinedStopDiagram)\.tsx?$/ },
-          ({ path }) => {
-            const key = path.split('/').pop().split('.')[0]
-            return {
-              contents: readFileSync(path, 'utf8') + '\nexport { ' + exports[key] + ' }',
-              loader: 'tsx',
-            }
-          },
-        )
+        b.onLoad({ filter: /\/(CombinedStopDiagram)\.tsx?$/ }, ({ path }) => {
+          const key = path.split('/').pop().split('.')[0]
+          return {
+            contents: readFileSync(path, 'utf8') + '\nexport { ' + exports[key] + ' }',
+            loader: 'tsx',
+          }
+        })
       },
     },
   ],
@@ -241,7 +237,7 @@ export function lab(city = 't2c', time = start) {
     catalogLabel: city,
     normalizeLineReference,
     source: {},
-    access:{bindings},
+    access: { bindings },
   })
   async function acquire(rows, extra) {
     state.rows = rows
@@ -315,8 +311,9 @@ export function lab(city = 't2c', time = start) {
       api.fresh([extra.received - extra.endToEndBound, extra.received], state.now, profile.budgetMs),
     )
   }
+  const provider = new api.QualifiedProvider(networkId, { bindings })
   function passages(vehicles, target = '1') {
-    return api.busTrackerProvider.getPassages({ ...request, targetStopIds: new Set([target]) }, vehicles)
+    return provider.getPassages(route, target, state.now, undefined, vehicles)
   }
   return Object.assign(state, {
     api,

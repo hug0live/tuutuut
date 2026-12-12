@@ -36,9 +36,14 @@ function normalizeIdentifier(value: string): string {
 
 export function createTransportAdapter(config: TransportAdapterConfig): TransportAdapter {
   const catalog = createCatalogApi(config.catalogUrl, config.catalogLabel)
-  const busTrackerProvider = new QualifiedProvider(config.networkId, config.access ?? networkAccess)
+  const access = config.access ?? networkAccess
+  const busTrackerProvider = new QualifiedProvider(config.networkId, access)
   return {
     source: config.source,
+    invalidate() {
+      catalog.invalidate()
+      busTrackerProvider.reset()
+    },
     searchStops: catalog.searchCatalogStops,
     getLinesByStop: catalog.getCatalogLinesByStop,
     getLineStops: catalog.getCatalogLineStops,
@@ -50,12 +55,17 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
       return busTrackerProvider.getVehicles(lineId, directionId, stops, signal)
     },
     async getRealtimePassages(stopId, requests = []) {
-      const runtime = await catalog.loadCatalog()
+      const runtime = await catalog.loadCatalog().catch(() => null)
+      if (!runtime) return withCoverage([], 'UNAVAILABLE')
       const rows = await Promise.all(
         requests.map(async (req) => {
           if (!req.vehicles)
             await this.getRealtimeVehicles(req.lineId, req.directionId, req.anchorStopId).catch(() => [])
-          return busTrackerProvider.getPassages(req.lineId, stopId, Date.now())
+          const now = Date.now()
+          const board = req.directionId
+            ? access?.board?.(req.lineId, stopId, req.directionId, now)
+            : undefined
+          return busTrackerProvider.getPassages(req.lineId, stopId, now, board)
         }),
       )
       const planned = schedule(runtime, stopId, requests, Date.now())
