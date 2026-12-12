@@ -16,7 +16,7 @@ The user starts by choosing a city or transport network, then searches for a sto
 
 Once a stop is selected, the app lets the user choose a direction and one or more lines to display a compact dashboard. The dashboard separates scheduled departures, timestamped board forecasts and verified vehicle observations.
 
-Bus Tracker is the only supported live source. Vercel and the default development server retrieve HTTP stop boards for selected stops and lines with exact network, line, platform and direction matches. Forecasts are separated from GTFS and expire after 60 seconds; ambiguous references and unresolved alerts are rejected. The GPS pilot currently covers Bordeaux A only. HTTP requests stop when the application is hidden or offline. The Lyon snapshot still lacks T1. The source's reuse terms remain to be confirmed.
+Bus Tracker is the only supported live source. Vercel and the default development server retrieve HTTP stop boards for selected stops and lines with exact network, line, platform and direction matches. Forecasts are separated from GTFS and expire after 60 seconds; ambiguous references and unresolved alerts are rejected. The GPS pilot currently covers Bordeaux A only. HTTP requests stop when the application is hidden or offline. The Vercel build imports the pinned TCL snapshot from Mobility Database (2026-12-12, Google Maps), including tram T1 and replacement bus routes. The checked-in older TCL JSON is replaced during that build. To reproduce locally, run `bash scripts/prepare_tcl_snapshot.sh` with the supplied ZIP via `TCL_GTFS_ZIP` or the public archive URL. The source's reuse terms remain to be confirmed.
 
 ## Supported Cities
 

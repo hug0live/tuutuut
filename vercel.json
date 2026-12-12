@@ -1,5 +1,5 @@
 {
-  "buildCommand": "VITE_BT_PROD_GPS=true npm run build",
+  "buildCommand": "bash scripts/prepare_tcl_snapshot.sh && VITE_BT_PROD_GPS=true npm run build",
   "rewrites": [
     {
       "source": "/api/bus-tracker/:match*",

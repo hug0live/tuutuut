@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 NETWORKS = {
-    "tcl": ("TCL_GTFS_ZIP", "/tmp/lyon_tcl_gtfs.zip", {"0", "3", "11"}, "GTFS TCL officiel"),
+    "tcl": ("TCL_GTFS_ZIP", "/tmp/lyon_tcl_gtfs.zip", {"0", "3", "11", "700", "702"}, "GTFS TCL officiel"),
     "t2c": ("T2C_GTFS_ZIP", "/tmp/t2c_gtfs.zip", {"0", "3"}, "GTFS T2C officiel"),
     "tbm": ("TBM_GTFS_ZIP", "/tmp/tbm_gtfs.zip", {"0", "3", "4"}, "GTFS TBM officiel"),
 }
@@ -49,6 +49,8 @@ def main() -> int:
 
     network = sys.argv[1]
     env_name, default_path, route_types, source_label = NETWORKS[network]
+    if network == "tcl":
+        source_label = os.environ.get("TCL_GTFS_SOURCE", source_label)
     gtfs_path = Path(os.environ.get(env_name, default_path))
     output_path = Path(__file__).resolve().parents[1] / "src" / f"{network}BusCatalog.json"
 
@@ -321,7 +323,7 @@ def main() -> int:
 
     catalog = {
         "source": {
-            "type": "official_gtfs_snapshot",
+            "type": "community_gtfs_snapshot" if network == "tcl" and os.environ.get("TCL_GTFS_SOURCE") else "official_gtfs_snapshot",
             "label": source_label,
             "generatedFrom": gtfs_path.name,
             "archiveSha256": archive_sha256,
