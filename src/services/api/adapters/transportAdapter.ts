@@ -98,7 +98,7 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
         const { approach, poll } = await import('../../../engine/devGps')
         const rows = await poll(
           runtime,
-          gps,
+          { ...gps },
           directionId,
           approach(runtime, lineId, directionId, anchorStopId),
           scope,

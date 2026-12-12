@@ -98,3 +98,34 @@ test('BT · type, identité, course, sens, desserte et géométrie restent bloqu
     assert.equal(read(sample), undefined, String(change))
   }
 })
+
+test('GPS permanent en développement, échéance parisienne renouvelée, production fermée', async (t) => {
+  async function access(dev, enabled) {
+    const { outputFiles } = await build({
+      entryPoints: ['src/engine/access.ts'],
+      bundle: true,
+      write: false,
+      format: 'esm',
+      define: { 'import.meta.env': JSON.stringify({ DEV: dev, VITE_BT_DEV_GPS: enabled }) },
+    })
+    return (
+      await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+    ).networkAccess
+  }
+  assert.equal(await access(false, true), undefined)
+  assert.equal(await access(true, false), undefined)
+  const gps = await access(true, true)
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T22:59:59Z') })
+  const before = { ...gps.bindings[0] }
+  assert.equal(before.until, Date.parse('2026-12-12T23:00:00Z'))
+  t.mock.timers.tick(1000)
+  assert.equal(gps.bindings[0].from, before.until)
+  assert.equal(gps.bindings[0].until - before.until, 86400000)
+  for (const [day, hours] of [
+    ['2027-03-28', 23],
+    ['2027-10-31', 25],
+  ]) {
+    t.mock.timers.setTime(Date.parse(day + 'T12:00Z'))
+    assert.equal(gps.bindings[0].until - gps.bindings[0].from, hours * 3600000)
+  }
+})

@@ -1,4 +1,4 @@
-import { buildDateFromSeconds, dateKey } from './schedule'
+import { dateKey } from './schedule'
 import type { Binding } from './bindings'
 import type { Candidate } from './acquisition'
 import type { Corridor, Evidence } from './verification'
@@ -26,13 +26,16 @@ export type Access = {
     now: number,
   ) => { proof: Evidence; route: Corridor; distances: number[] } | undefined
 }
-// Accès direct, limité à la journée de développement explicitement sélectionnée.
-const day = import.meta.env.DEV && import.meta.env.VITE_BT_DEV_GPS
-const today = new Date()
-const from = +buildDateFromSeconds(today, 0)
-const until = +buildDateFromSeconds(new Date(from + 30 * 3600000), 0)
+// Minuit civil à Paris (UTC+1 ou UTC+2), distinct de l’origine horaire GTFS.
+function midnight(offsetDays: number) {
+  const day = dateKey(Date.now())
+  const utc = Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6) + offsetDays)
+  const summer = utc - 2 * 3600000
+  return dateKey(summer) === dateKey(utc) ? summer : utc - 3600000
+}
+
 export const networkAccess: Access | undefined =
-  day && day.replaceAll('-', '') === dateKey(+today)
+  import.meta.env.DEV && import.meta.env.VITE_BT_DEV_GPS === true
     ? {
         declaredGps: true,
         bindings: [
@@ -44,8 +47,12 @@ export const networkAccess: Access | undefined =
             reference: 'TBM:Line:59',
             mode: 'TRAMWAY',
             source: 'Bus Tracker',
-            from,
-            until,
+            get from() {
+              return midnight(0)
+            },
+            get until() {
+              return midnight(1)
+            },
             revision: '04f6cc70fc4987703695992fea4ca57b0e4f228014af51deb2edcec27b3e4c24',
           },
         ],

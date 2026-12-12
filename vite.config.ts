@@ -70,22 +70,24 @@ function resolveLastUpdatedAt(env: Record<string, string>): string {
   return new Date().toISOString();
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, new URL(".", import.meta.url).pathname, "");
   const busTrackerProxyPath = normalizeBusTrackerProxyPath(env.VITE_BUS_TRACKER_PROXY_PATH);
   const lastUpdatedAt = resolveLastUpdatedAt(env);
-  const devBoards = Boolean(env.VITE_BT_DEV_GPS || (env.VITE_BT_DEV_BOARDS && env.VITE_BT_BOARD_BUDGET_MS));
+  const devGps = command === "serve" && mode === "development" && env.VITE_BT_DEV_GPS !== "false";
+  const localTracker = devGps || Boolean(env.VITE_BT_DEV_BOARDS && env.VITE_BT_BOARD_BUDGET_MS);
 
   return {
     base: resolveBasePath(env),
     define: {
+      "import.meta.env.VITE_BT_DEV_GPS": JSON.stringify(devGps),
       __APP_LAST_UPDATED_AT__: JSON.stringify(lastUpdatedAt)
     },
     plugins: [react()],
     server: {
-      host: devBoards ? "localhost" : "0.0.0.0",
-      port: devBoards ? 3000 : 5173,
-      strictPort: devBoards,
+      host: localTracker ? "localhost" : "0.0.0.0",
+      port: localTracker ? 3000 : 5173,
+      strictPort: localTracker,
       proxy: {
         [busTrackerProxyPath]: {
           target: "https://bus-tracker.fr",

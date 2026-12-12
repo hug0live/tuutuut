@@ -1,4 +1,4 @@
-"""Rejeu local des deux points TBM avec VITE_BT_DEV_GPS=2026-12-12."""
+"""Rejeu local des deux points TBM avec le serveur de développement par défaut."""
 from datetime import datetime, timezone
 import json
 import os

@@ -433,6 +433,26 @@ def gps_changes():
                 item['direction'] = direction
         selection['lines'] = selection['lines'][:1]
         cfg['hold'] = ['X']
+        if city == 'tbm':
+            # Deux preuves isolées sur la même ligne, à des abscisses distinctes.
+            pair = deepcopy(cfg)
+            other = pair['second'].pop()
+            other['activity']['lineId'] = 42
+            other.update(ref='test:Vehicle:98765')
+            other['activity']['markerId'] = 'test:Marker:98765'
+            pair['rows'].append(other)
+            for width in (390, 1500):
+                with page(pair, width=width) as p:
+                    assert len(calls(p)) == 1 and not p.locator('.vehicle-marker').count()
+                    s = snap(p, 'net.hold=[];net.release()')
+                    assert sorted(s['markers']) == ['98764', '98765'], s
+                    visible = p.locator('.vehicle-marker:visible')
+                    assert visible.count() == 2
+                    assert len(set(visible.evaluate_all('els=>els.map(e=>e.style.transform)'))) == 2
+                    p.evaluate('net.rows=net.rows.slice(1)')
+                    assert advance(p, 10000)['markers'] == ['98765']
+                    p.evaluate('net.rows=[]')
+                    assert not advance(p, 10000)['markers']
         with page(cfg) as p:
             assert not snap(p)['markers'] and calls(p)
             assert snap(p, 'net.hold=[];net.release()')['markers'] == ['98764']
