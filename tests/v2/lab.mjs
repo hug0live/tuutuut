@@ -69,6 +69,7 @@ const bundle = await build({
     export * from './src/services/api/adapters/transportAdapter'
     export * from './src/services/api/catalogRuntime'
     export * from './src/engine/provider'
+    export { busTrackerProvider as historical } from './src/services/realtime/busTrackerProvider'
     export * from './src/components/CombinedStopDiagram'
     export * from './src/domain/arrivalEstimation'
     export * from './src/domain/vehiclePositioning'

@@ -71,18 +71,33 @@ for (const row of matrix.filter((r) => wanted(r.Test))) {
     // Prouver l'origine et l'ordre des cartes au temps du lot, avant le poll UI.
     const l = lab('tbm')
     l.setLot(0)
-    const stop = capture.tbm.selections[0].id
+    assert(capture.tbm.lots[0].data.some((row) => row.id === 9377))
+    const catalog = await l.api.createCatalogApi('catalog', 'TBM').loadCatalog()
+    const pattern = catalog.lineById.get('59').patterns.find((p) => p.id === '59:0:34d66347b5')
+    const lineStops = pattern.stopIds.map((stopId, i) => ({ stopId, sequence: i + 1 }))
+    const request = { ...l.request, lineStops, stopById: catalog.stopById, targetStopIds: new Set(['7337']) }
+    const former = await l.api.historical.getVehicles(request)
+    const historicalCards = await l.api.historical.getPassages(request, former)
+    const old = historicalCards.find((x) => x.vehicleId === '9377')
+    assert.equal(old.secondsAway, 109)
+    assert.equal(old.sourceType, 'REALTIME')
+    const stop = 'stop-group:7337'
     const vehicles = await l.adapter.getRealtimeVehicles('59', '0', stop)
     const cards = await l.adapter.getRealtimePassages(stop, [
       { lineId: '59', directionId: '0', anchorStopId: stop, vehicles },
     ])
-    const local = cards.find((x) => x.vehicleId === '9377')
-    if (local) {
-      assert.equal(local.secondsAway, 109)
-      r.equal('9377 à 109 s', local.sourceType === 'REALTIME', false)
-      current.failures.push(...r.failures)
-      current.count += r.count
-    }
+    r.equal(
+      '9377 sans preuve',
+      vehicles.some((v) => v.vehicleId === '9377'),
+      false,
+    )
+    r.equal(
+      '9377 à 109 s',
+      cards.some((x) => x.vehicleId === '9377' && x.sourceType === 'REALTIME'),
+      false,
+    )
+    current.failures.push(...r.failures)
+    current.count += r.count
   }
   // Exécuter également les oracles sans pilote. Une réponse vide doit échouer
   // sur chaque champ, même pour les oracles négatifs (zéro, false, null).
@@ -95,7 +110,10 @@ for (const row of matrix.filter((r) => wanted(r.Test))) {
     )
   }
   const port = checks()
-  if (contract && driver) await execute(driver, contract.series, port.equal)
+  if (contract && driver) {
+    await execute(driver, contract.series, port.equal)
+    assert.equal(port.count, sensitivity.count, id + ' contrat incomplet')
+  }
   const failures = [...current.failures, ...port.failures]
   const missing = contract && !driver ? contract.capability : null
   const status = failures.length ? 'ÉCHEC' : missing ? 'FUTUR' : 'OK'
@@ -136,7 +154,7 @@ if (args.includes('--json')) console.log(JSON.stringify({ totals, results }, nul
 else if (args.includes('--markdown')) {
   console.log('# Résultats de la recette v2\n\n' + summary + '\n')
   console.log(
-    'Moteur de référence `3e6005126b59d014f8542df6b054e08a630e4907`. Voir le [protocole](README.md) et les [oracles complets](../../tests/v2/matrice.json). La colonne « Port » indique la capacité sans pilote et le nombre de contrôles qui en dépendent, même si une sonde actuelle démontre déjà une violation. Le nombre de contrôles exclut les vérifications de fixtures. Seul le premier écart est reproduit ici. Le format JSON en donne la liste exhaustive.\n',
+    'Recette issue de `130260a`. Voir le [protocole](README.md) et les [oracles complets](../../tests/v2/matrice.json). Le nombre de contrôles exclut les vérifications de fixtures. Seul le premier écart est reproduit ici. Le format JSON en donne la liste exhaustive.\n',
   )
   console.log('| ID | Niveau | État | Écarts / contrôles | Port | Observation |\n|---|---|---|---:|---|---|')
   for (const r of results)

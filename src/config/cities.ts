@@ -27,9 +27,9 @@ export const availableCities: CityDefinition[] = [
       normalizeLineReference: normalizeTclRealtimeLineReference,
       source: {
         mode: "tcl",
-        label: "GPS temps réel via Bus Tracker",
-        detail: "Topologie GTFS locale + positions véhicules réelles via l'API publique Bus Tracker.",
-        realtime: true
+        label: "Catalogue GTFS",
+        detail: "Horaires théoriques sous réserve de validité du calendrier.",
+        realtime: false
       }
     })
   },
@@ -44,9 +44,9 @@ export const availableCities: CityDefinition[] = [
       normalizeLineReference: normalizeT2cRealtimeLineReference,
       source: {
         mode: "t2c",
-        label: "GPS temps réel via Bus Tracker",
-        detail: "Topologie GTFS locale + positions véhicules réelles via Bus Tracker. Repli théorique si nécessaire.",
-        realtime: true
+        label: "Catalogue GTFS",
+        detail: "Horaires théoriques sous réserve de validité du calendrier.",
+        realtime: false
       }
     })
   },
@@ -61,9 +61,9 @@ export const availableCities: CityDefinition[] = [
       normalizeLineReference: normalizeTbmRealtimeLineReference,
       source: {
         mode: "tbm",
-        label: "Lignes TBM via Bus Tracker",
-        detail: "Topologie GTFS locale TBM + positions véhicules réelles via Bus Tracker. Repli théorique si nécessaire.",
-        realtime: true
+        label: "Catalogue GTFS",
+        detail: "Horaires théoriques sous réserve de validité du calendrier.",
+        realtime: false
       }
     })
   }

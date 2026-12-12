@@ -1,5 +1,5 @@
 // Exécuté avant React, dans un profil jetable. Aucune requête HTTP métier.
-function install({ city, selections, catalog, network, rows, fault, hold, second }) {
+function install({ city, selections, catalog, network, rows, fault, hold, second, certified }) {
   delete Navigator.prototype.serviceWorker
   const key = 'tuutuut::watch-selections::' + city
   if (city) {
@@ -34,6 +34,74 @@ function install({ city, selections, catalog, network, rows, fault, hold, second
     renders: [],
     unknown: [],
   })
+  // Horloge de mesure fixe. Une relecture ne rajeunit jamais le témoin.
+  const at = Date.now()
+  const bindings = [
+    ['A', 101, 'T2C', 23931, 'T2C:Line:A'],
+    ['Y', 101, 'T2C', 99000, 'test:Line:Y'],
+    ['59', 4, 'TBM', 42, 'TBM:Line:59'],
+  ].map(([route, networkId, networkRef, lineId, reference]) => ({
+    route,
+    networkId,
+    networkRef,
+    lineId,
+    reference,
+    mode: 'TRAMWAY',
+    revision: 'r',
+    source: 'R14',
+    from: at - 86400000,
+    until: at + 86400000,
+  }))
+  const measures = new Map(
+    certified
+      ? [...rows, ...second].map((r) => [
+          String(r.id),
+          {
+            vehicleId: r.id,
+            markerId: r.activity.markerId,
+            ref: r.ref,
+            lineId: r.activity.lineId,
+            networkId: 101,
+            journeyRef: 'C' + r.id,
+            serviceDate: '2026-12-11',
+            pathRef: 'S',
+            direction: '0',
+            status: 'online',
+            active: true,
+            certified: true,
+            window: [at, at],
+            served: true,
+            position: { type: 'GPS', x: r.id === 98765 ? 380 : 220, y: 0 },
+            destination: 'La Pardieu Gare',
+            confirmedAt: at,
+            expires: at + 60000,
+          },
+        ])
+      : [],
+  )
+  window.testAccess = {
+    bindings,
+    proof(row, stops) {
+      const m = measures.get(row.vehicleId)
+      if (!m || stops.at(-1)?.stopId !== 'PAGAA' || stops.length < 3) return
+      const target = { stopRef: 'PAGAA', stopOrder: stops.length, x: 900 }
+      const distances = stops.map((_, i) => (i === 0 ? 0 : 300 + (600 * (i - 1)) / (stops.length - 2)))
+      const limits = { budgetMs: 60000, maxGapMs: 30000, maxSpeed: 20, radius: 10, errorM: 10 }
+      const route = {
+        networkId: 101,
+        lineId: m.lineId,
+        pathRef: 'S',
+        shape: [
+          [0, 0],
+          [900, 0],
+          [1000, 0],
+        ],
+        direction: '0',
+        limits,
+      }
+      return { proof: { ...m, target }, route, distances }
+    },
+  }
   const all = (selector) => Array.from(document.querySelectorAll(selector))
   window.snapshot = () => ({
     markers: all('.combined-diagram .vehicle-marker title').map((x) =>

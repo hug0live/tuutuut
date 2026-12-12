@@ -16,7 +16,7 @@ export function Dashboard({ selections, selectedCityLabel, hasSelectedCity }: Da
     return (
       <section className="card dashboard-empty">
         <span className="section-kicker">Votre trajet commence ici</span>
-        <h2>Quel bus attendez-vous ?</h2>
+        <h2>Quel départ attendez-vous ?</h2>
         <p>
           Recherchez votre arrêt, choisissez votre direction et les lignes à suivre.
           Vous pouvez enregistrer deux arrêts et les retrouver à chaque visite.
@@ -29,7 +29,7 @@ export function Dashboard({ selections, selectedCityLabel, hasSelectedCity }: Da
   return (
     <section className="dashboard-stack">
       {selections.map((selection) => (
-        <CombinedStopDiagram key={selection.id} selection={selection} />
+        <CombinedStopDiagram key={JSON.stringify(selection)} selection={selection} />
       ))}
     </section>
   );

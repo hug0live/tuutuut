@@ -3,6 +3,7 @@ import type { Line, LineDirection, LineStop, Stop } from "../../domain/types";
 import { normalizeSearchText } from "../../domain/text";
 
 export type CatalogStop = {
+  parentStation?: string;
   id: string;
   name: string;
   lat: number | null;
@@ -77,7 +78,7 @@ function naturalSort(left: string, right: string): number {
 }
 
 function getStopGroupKey(stop: CatalogStop): string {
-  return stop.id;
+  return stop.parentStation ? "parent:" + stop.parentStation : stop.id;
 }
 
 function buildLogicalStopId(groupKey: string): string {

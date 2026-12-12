@@ -78,7 +78,7 @@ function getCaption(
 }
 
 export function NextArrivalCard({
-  title = "Prochain bus",
+  title = "Prochain départ",
   stopName,
   arrival,
   loading = false,
@@ -86,7 +86,7 @@ export function NextArrivalCard({
   badge = null,
   standalone = false,
   loadingMessage = "Recherche du prochain passage...",
-  emptyMessage = "Aucun bus visible pour cet arrêt.",
+  emptyMessage = "Aucun horaire disponible pour cet arrêt.",
   unavailableMessage = "Temps réel indisponible pour le prochain passage."
 }: NextArrivalCardProps): JSX.Element {
   const arrivalSourceLabel = getArrivalSourceLabel(arrival);

@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
+import { useLineData, LineSubscription, type LoadedLine } from "../hooks/useLineData";
 import type { EstimatedArrival } from "../domain/arrivalEstimation";
 import { projectLineStops } from "../domain/lineProjection";
-import { normalizeSlugText } from "../domain/text";
 import { isVehicleVisible, positionVehicles } from "../domain/vehiclePositioning";
 import type { LineStop, RealtimePassage, VehiclePosition, WatchSelection } from "../domain/types";
-import { usePolling } from "../hooks/usePolling";
 import { useAppStore } from "../store/useAppStore";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
@@ -14,12 +13,6 @@ import { VehicleMarker } from "./VehicleMarker";
 
 type CombinedStopDiagramProps = {
   selection: WatchSelection;
-};
-
-type LoadedSelectionLine = WatchSelection["lines"][number] & {
-  lineStops: LineStop[];
-  vehicles: VehiclePosition[];
-  updatedAt: string | null;
 };
 
 type CombinedVehicleStyle = {
@@ -33,36 +26,8 @@ type CombinedNextArrival = EstimatedArrival & {
   textColor: string;
 };
 
-type CombinedStopDiagramState = {
-  lines: LoadedSelectionLine[];
-  passages: RealtimePassage[];
-  loading: boolean;
-  error: string | null;
-  updatedAt: string | null;
-};
-
-type CanonicalStopNode = {
-  key: string;
-  stopName: string;
-  sortHintTotal: number;
-  occurrences: number;
-  insertionIndex: number;
-};
-
-const initialState: CombinedStopDiagramState = {
-  lines: [],
-  passages: [],
-  loading: false,
-  error: null,
-  updatedAt: null
-};
-
 const DESKTOP_STOP_LABEL_MIN_GAP = 86;
 const MOBILE_STOP_LABEL_MIN_GAP = 150;
-
-function normalizeStopKey(value: string): string {
-  return normalizeSlugText(value);
-}
 
 function formatTime(timestamp: string | null): string {
   if (!timestamp) {
@@ -80,7 +45,7 @@ function formatTime(timestamp: string | null): string {
 function getVisibleStopLabelIds(
   stops: Array<{ stopId: string; stopName: string; x: number }>,
   minGap: number,
-  selectedStopName: string
+  selectedStopId: string | null
 ): Set<string> {
   if (stops.length <= 2) {
     return new Set(stops.map((stop) => stop.stopId));
@@ -88,7 +53,7 @@ function getVisibleStopLabelIds(
 
   const firstStop = stops[0];
   const lastStop = stops[stops.length - 1];
-  const selectedStop = stops.find((stop) => stop.stopName === selectedStopName);
+  const selectedStop = stops.find((stop) => stop.stopId === selectedStopId);
   const usableWidth = Math.max(1, (lastStop?.x ?? 0) - (firstStop?.x ?? 0));
   const averageGap = usableWidth / Math.max(1, stops.length - 1);
   const labelInterval = Math.max(1, Math.ceil(minGap / averageGap));
@@ -147,207 +112,12 @@ function getVisibleStopLabelIds(
   return new Set(visibleStops.map((stop) => stop.stopId));
 }
 
-function buildCanonicalStops(lines: LoadedSelectionLine[]): {
-  lineStops: LineStop[];
-  stopIdToCanonicalKey: Map<string, string>;
-} {
-  const nodeMap = new Map<string, CanonicalStopNode>();
-  const adjacency = new Map<string, Set<string>>();
-  const indegree = new Map<string, number>();
-  const stopIdToCanonicalKey = new Map<string, string>();
-  let insertionIndex = 0;
-
-  lines.forEach((selectionLine) => {
-    selectionLine.lineStops.forEach((stop, index) => {
-      const canonicalKey = normalizeStopKey(stop.stopName) || stop.stopId;
-      stopIdToCanonicalKey.set(stop.stopId, canonicalKey);
-
-      if (!nodeMap.has(canonicalKey)) {
-        nodeMap.set(canonicalKey, {
-          key: canonicalKey,
-          stopName: stop.stopName,
-          sortHintTotal: 0,
-          occurrences: 0,
-          insertionIndex
-        });
-        indegree.set(canonicalKey, 0);
-        adjacency.set(canonicalKey, new Set());
-        insertionIndex += 1;
-      }
-
-      const node = nodeMap.get(canonicalKey);
-
-      if (node) {
-        node.sortHintTotal += index / Math.max(1, selectionLine.lineStops.length - 1);
-        node.occurrences += 1;
-      }
-    });
-
-    selectionLine.lineStops.forEach((stop, index) => {
-      const nextStop = selectionLine.lineStops[index + 1];
-
-      if (!nextStop) {
-        return;
-      }
-
-      const currentKey = stopIdToCanonicalKey.get(stop.stopId);
-      const nextKey = stopIdToCanonicalKey.get(nextStop.stopId);
-
-      if (!currentKey || !nextKey || currentKey === nextKey) {
-        return;
-      }
-
-      const neighbors = adjacency.get(currentKey);
-
-      if (!neighbors || neighbors.has(nextKey)) {
-        return;
-      }
-
-      neighbors.add(nextKey);
-      indegree.set(nextKey, (indegree.get(nextKey) ?? 0) + 1);
-    });
-  });
-
-  const getSortScore = (key: string): number => {
-    const node = nodeMap.get(key);
-
-    if (!node || node.occurrences === 0) {
-      return Number.POSITIVE_INFINITY;
-    }
-
-    return node.sortHintTotal / node.occurrences;
-  };
-
-  const queue = [...indegree.entries()]
-    .filter(([, degree]) => degree === 0)
-    .map(([key]) => key)
-    .sort((left, right) => {
-      const scoreDelta = getSortScore(left) - getSortScore(right);
-
-      if (scoreDelta !== 0) {
-        return scoreDelta;
-      }
-
-      return (nodeMap.get(left)?.insertionIndex ?? 0) - (nodeMap.get(right)?.insertionIndex ?? 0);
-    });
-
-  const orderedKeys: string[] = [];
-
-  while (queue.length > 0) {
-    const currentKey = queue.shift();
-
-    if (!currentKey) {
-      continue;
-    }
-
-    orderedKeys.push(currentKey);
-
-    const neighbors = adjacency.get(currentKey) ?? new Set<string>();
-
-    neighbors.forEach((neighborKey) => {
-      const nextDegree = (indegree.get(neighborKey) ?? 0) - 1;
-      indegree.set(neighborKey, nextDegree);
-
-      if (nextDegree === 0) {
-        queue.push(neighborKey);
-        queue.sort((left, right) => {
-          const scoreDelta = getSortScore(left) - getSortScore(right);
-
-          if (scoreDelta !== 0) {
-            return scoreDelta;
-          }
-
-          return (nodeMap.get(left)?.insertionIndex ?? 0) - (nodeMap.get(right)?.insertionIndex ?? 0);
-        });
-      }
-    });
-  }
-
-  if (orderedKeys.length !== nodeMap.size) {
-    return {
-      lineStops: [...nodeMap.values()]
-        .sort((left, right) => {
-          const leftScore = left.sortHintTotal / Math.max(1, left.occurrences);
-          const rightScore = right.sortHintTotal / Math.max(1, right.occurrences);
-
-          if (leftScore !== rightScore) {
-            return leftScore - rightScore;
-          }
-
-          return left.insertionIndex - right.insertionIndex;
-        })
-        .map((node, index) => ({
-          stopId: node.key,
-          stopName: node.stopName,
-          sequence: index + 1,
-          distanceFromStart: index
-        })),
-      stopIdToCanonicalKey
-    };
-  }
-
-  return {
-    lineStops: orderedKeys.map((key, index) => ({
-      stopId: key,
-      stopName: nodeMap.get(key)?.stopName ?? key,
-      sequence: index + 1,
-      distanceFromStart: index
-    })),
-    stopIdToCanonicalKey
-  };
-}
-
-function getTerminalCanonicalKey(
-  lines: LoadedSelectionLine[],
-  stopIdToCanonicalKey: Map<string, string>,
-  selectedStopName: string
-): string | null {
-  const terminalKeys = lines
-    .map((selectionLine) => selectionLine.lineStops.at(-1)?.stopId)
-    .filter((stopId): stopId is string => Boolean(stopId))
-    .map((stopId) => stopIdToCanonicalKey.get(stopId) ?? stopId);
-
-  if (terminalKeys.length === 0) {
-    return null;
-  }
-
-  const exactNameKey = terminalKeys.find((key) => key === normalizeStopKey(selectedStopName));
-
-  if (exactNameKey) {
-    return exactNameKey;
-  }
-
-  const occurrenceByKey = new Map<string, number>();
-
-  terminalKeys.forEach((key) => {
-    occurrenceByKey.set(key, (occurrenceByKey.get(key) ?? 0) + 1);
-  });
-
-  return [...occurrenceByKey.entries()].sort((left, right) => right[1] - left[1])[0]?.[0] ?? null;
-}
-
-function trimCanonicalStopsAtTerminal(lineStops: LineStop[], terminalCanonicalKey: string | null): LineStop[] {
-  if (!terminalCanonicalKey) {
-    return lineStops;
-  }
-
-  const terminalIndex = lineStops.findIndex((stop) => stop.stopId === terminalCanonicalKey);
-
-  if (terminalIndex < 0) {
-    return lineStops;
-  }
-
-  return lineStops.slice(0, terminalIndex + 1);
-}
-
-function getLatestUpdatedAt(timestamps: Array<string | null | undefined>): string | null {
-  const normalizedTimestamps = timestamps.filter((timestamp): timestamp is string => Boolean(timestamp));
-
-  if (normalizedTimestamps.length === 0) {
-    return null;
-  }
-
-  return normalizedTimestamps.sort((left, right) => left.localeCompare(right)).at(-1) ?? null;
+// Un schéma commun suppose une même succession de quais, sans boucle.
+function buildCanonicalStops(lines: LoadedLine[]): LineStop[] {
+  const stops = lines[0]?.lineStops ?? [];
+  if (new Set(stops.map(stop => stop.stopId)).size !== stops.length) return [];
+  return lines.every(({ lineStops }) => lineStops.length === stops.length &&
+    lineStops.every((stop,i) => stop.stopId === stops[i]?.stopId)) ? stops : [];
 }
 
 function toEstimatedArrival(passage: RealtimePassage, nowMs: number): EstimatedArrival | null {
@@ -439,134 +209,12 @@ function formatArrivalCaption(
 }
 
 export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JSX.Element {
-  const { transportAdapter } = useAppStore();
-  const [state, setState] = useState<CombinedStopDiagramState>(initialState);
-  const [nowMs, setNowMs] = useState(Date.now);
-  const generation = useRef(0);
-  const hasFetchedOnce = useRef(false);
-
-  const fetchSelection = useCallback(async () => {
-    if (!selection.lines.length || !transportAdapter) {
-      setState(initialState);
-      return;
-    }
-
-    if (!hasFetchedOnce.current) {
-      setState((currentState) => ({
-        ...currentState,
-        loading: true,
-        error: null
-      }));
-    }
-
-    const requestGeneration = generation.current;
-    const settledResults = await Promise.allSettled(
-      selection.lines.map(async (selectionLine) => {
-        const lineStops = await transportAdapter.getLineStops(
-          selectionLine.line.id,
-          selectionLine.direction.id,
-          selection.stop.id
-        );
-
-        try {
-          const vehicles = await transportAdapter.getRealtimeVehicles(
-            selectionLine.line.id,
-            selectionLine.direction.id,
-            selection.stop.id
-          );
-          const updatedAt = new Date().toISOString();
-
-          return {
-            ...selectionLine,
-            lineStops,
-            vehicles,
-            updatedAt,
-            errorMessage: null as string | null
-          };
-        } catch (error: unknown) {
-          return {
-            ...selectionLine,
-            lineStops,
-            vehicles: [],
-            updatedAt: null,
-            errorMessage: error instanceof Error ? error.message : "Temps réel indisponible."
-          };
-        }
-      })
-    );
-
-    const successfulLines = settledResults.flatMap((result) =>
-      result.status === "fulfilled" ? [result.value] : []
-    );
-    let passages: RealtimePassage[] = [];
-
-    try {
-      passages = await transportAdapter.getRealtimePassages(
-        selection.stop.id,
-        selection.lines.map((selectionLine) => ({
-          lineId: selectionLine.line.id,
-          directionId: selectionLine.direction.id,
-          directionName: selectionLine.direction.name,
-          anchorStopId: selection.stop.id,
-          vehicles: successfulLines.find((loaded) => loaded.line.id === selectionLine.line.id && loaded.direction.id === selectionLine.direction.id)?.vehicles ?? []
-        }))
-      );
-    } catch {
-      passages = [];
-    }
-
-    const rejectedResult = settledResults.find((result) => result.status === "rejected");
-    const lineLevelErrorMessage =
-      successfulLines.find((selectionLine) => selectionLine.errorMessage)?.errorMessage ?? null;
-
-    if (requestGeneration !== generation.current) return;
-    hasFetchedOnce.current = true;
-    setState((previousState) => ({
-      lines: successfulLines.map(({ errorMessage, ...selectionLine }) => {
-        const previous = previousState.lines.find((line) =>
-          line.line.id === selectionLine.line.id && line.direction.id === selectionLine.direction.id);
-        return errorMessage && previous ? { ...selectionLine, vehicles: previous.vehicles, updatedAt: previous.updatedAt } : selectionLine;
-      }),
-      passages,
-      loading: false,
-      error:
-        lineLevelErrorMessage ??
-        (rejectedResult && rejectedResult.status === "rejected"
-          ? rejectedResult.reason instanceof Error
-            ? rejectedResult.reason.message
-            : "Temps réel indisponible."
-          : null),
-      updatedAt: getLatestUpdatedAt(successfulLines.map((selectionLine) => selectionLine.updatedAt))
-    }));
-  }, [selection, transportAdapter]);
-
-  useEffect(() => {
-    hasFetchedOnce.current = false;
-    setState(initialState);
-    return () => { generation.current += 1; };
-  }, [selection, transportAdapter]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "hidden") setNowMs(Date.now());
-    }, 1_000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  usePolling(fetchSelection, 10_000, {
-    enabled: selection.lines.length > 0,
-    immediate: true
-  });
-
-  const canonical = useMemo(() => buildCanonicalStops(state.lines), [state.lines]);
-  const terminalCanonicalKey = useMemo(
-    () => getTerminalCanonicalKey(state.lines, canonical.stopIdToCanonicalKey, selection.stop.name),
-    [canonical.stopIdToCanonicalKey, selection.stop.name, state.lines]
-  );
-  const displayedCanonicalStops = useMemo(
-    () => trimCanonicalStopsAtTerminal(canonical.lineStops, terminalCanonicalKey),
-    [canonical.lineStops, terminalCanonicalKey]
-  );
+  const { selectedCity } = useAppStore();
+  const { state, publish, nowMs } = useLineData(selection);
+  const displayedCanonicalStops = useMemo(() => buildCanonicalStops(state.lines), [state.lines]);
+  const terminalCanonicalKey = displayedCanonicalStops.at(-1)?.stopId ?? null;
+  const receipt = state.lines.filter(row=>row.updatedAt)
+    .map(row=>row.line.shortName+" · "+formatTime(row.updatedAt)).join(" / ") || (state.loading ? "En attente" : "indisponible");
   const projection = useMemo(() => projectLineStops(displayedCanonicalStops), [displayedCanonicalStops]);
 
   const lineBadges = useMemo(
@@ -600,21 +248,8 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           textColor
         });
 
-        const mappedPreviousStopId = vehicle.stopIdPrevious
-          ? canonical.stopIdToCanonicalKey.get(vehicle.stopIdPrevious) ?? vehicle.stopIdPrevious
-          : undefined;
-        const mappedNextStopId = vehicle.stopIdNext
-          ? canonical.stopIdToCanonicalKey.get(vehicle.stopIdNext) ?? vehicle.stopIdNext
-          : undefined;
-
-        const mappedVehicle = {
-          ...vehicle,
-          ...(mappedPreviousStopId ? { stopIdPrevious: mappedPreviousStopId } : {}),
-          ...(mappedNextStopId ? { stopIdNext: mappedNextStopId } : {})
-        };
-        if (!isVehicleVisible(mappedVehicle, displayedStopIds, terminalCanonicalKey, nowMs)) return null;
-
-        return { ...mappedVehicle, vehicleId: renderVehicleId };
+        if (!isVehicleVisible(vehicle, displayedStopIds, terminalCanonicalKey, nowMs)) return null;
+        return { ...vehicle, vehicleId: renderVehicleId };
       }).filter((vehicle): vehicle is VehiclePosition => vehicle !== null);
     });
 
@@ -623,14 +258,16 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
       lineColor: vehicleStyleById.get(vehicle.vehicleId)?.lineColor ?? "#0b7a75",
       textColor: vehicleStyleById.get(vehicle.vehicleId)?.textColor ?? "#ffffff"
     }));
-  }, [canonical.stopIdToCanonicalKey, displayedCanonicalStops, nowMs, projection, state.lines, terminalCanonicalKey]);
+  }, [displayedCanonicalStops, nowMs, projection, state.lines, terminalCanonicalKey]);
+  const vehicleCount = positionedVehicles.reduce((n,v)=>n+(v.groupSize ?? 1),0);
+  const groupLabel = vehicleCount>1 ? " · "+vehicleCount+" véhicules" : "";
   const desktopStopLabelIds = useMemo(
-    () => getVisibleStopLabelIds(projection.projectedStops, DESKTOP_STOP_LABEL_MIN_GAP, selection.stop.name),
-    [projection.projectedStops, selection.stop.name]
+    () => getVisibleStopLabelIds(projection.projectedStops, DESKTOP_STOP_LABEL_MIN_GAP, terminalCanonicalKey),
+    [projection.projectedStops, terminalCanonicalKey]
   );
   const mobileStopLabelIds = useMemo(
-    () => getVisibleStopLabelIds(projection.projectedStops, MOBILE_STOP_LABEL_MIN_GAP, selection.stop.name),
-    [projection.projectedStops, selection.stop.name]
+    () => getVisibleStopLabelIds(projection.projectedStops, MOBILE_STOP_LABEL_MIN_GAP, terminalCanonicalKey),
+    [projection.projectedStops, terminalCanonicalKey]
   );
 
   const arrivalCandidates = useMemo<CombinedNextArrival[]>(() => {
@@ -697,7 +334,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
         <header className="line-diagram__header">
           <div className="line-diagram__title-group">
             <div className="combined-diagram__badge-list">
-              {lineBadges.map((badge) => (
+              {displayedCanonicalStops.length>0 && lineBadges.map((badge) => (
                 <span
                   key={badge.key}
                   className="line-badge"
@@ -718,18 +355,18 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           </div>
 
           <div className="line-diagram__meta">
-            <span>Mise à jour {formatTime(state.updatedAt)}</span>
+            <span>Réception {receipt}{groupLabel}</span>
           </div>
         </header>
 
         {state.error ? (
-          <div className="inline-warning">Temps réel partiellement indisponible, certaines données peuvent manquer.</div>
+          <div className="inline-warning">{state.error}</div>
         ) : null}
 
-        <div className="line-diagram__svg-frame">
+        {!displayedCanonicalStops.length ? <p>Itinéraire commun non établi.</p> : <div className="line-diagram__svg-frame">
           <svg className="line-diagram__svg" style={displayedCanonicalStops.length <= 4 ? { minWidth: "100%" } : undefined} viewBox={`0 0 ${projection.width} ${projection.height}`} role="img">
             <title>{`Schéma fusionné pour ${selection.stop.name} vers ${selection.directionName}`}</title>
-            <desc>{`Plusieurs lignes TCL sont projetées sur un seul axe horizontal.`}</desc>
+            <desc>{`Schéma des arrêts du réseau ${selectedCity?.networkLabel}.`}</desc>
 
             <line
               className="diagram-rail"
@@ -756,7 +393,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
                 key={stop.stopId}
                 stop={stop}
                 lineY={projection.lineY}
-                isSelected={stop.stopName === selection.stop.name}
+                isSelected={stop.stopId === terminalCanonicalKey}
                 showLabel={desktopStopLabelIds.has(stop.stopId)}
               />
             ))}
@@ -772,17 +409,18 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
 
             {!state.loading && positionedVehicles.length === 0 ? (
               <text className="diagram-empty" x={projection.width / 2} y="48">
-                Aucun véhicule visible en ce moment
+                Aucune position vérifiée
               </text>
             ) : null}
           </svg>
-        </div>
+        </div>}
       </article>
     );
   }
 
   return (
     <section className="line-diagram-layout">
+      {selection.lines.map(item=><LineSubscription key={item.line.id} item={item} selection={selection} publish={publish} />)}
       <article className="card mobile-arrivals-card">
         <div className="mobile-arrivals-card__header">
           <div className="mobile-arrivals-card__badges">
@@ -798,11 +436,11 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           </div>
           <p className="mobile-arrivals-card__stop-name">{selection.stop.name}</p>
           <p className="direction-caption">Vers {selection.directionName}</p>
-          <p className="update-caption">Mise à jour {formatTime(state.updatedAt)}</p>
+          <p className="update-caption">Réception {receipt}{groupLabel}</p>
         </div>
 
         {state.error ? (
-          <div className="inline-warning">Temps réel partiellement indisponible, dernières positions connues affichées.</div>
+          <div className="inline-warning">{state.error}</div>
         ) : null}
 
         <div className="mobile-arrivals-card__grid">
@@ -812,7 +450,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
             }`}
           >
             <div className="mobile-arrivals-card__item-header">
-              <span className="mobile-arrivals-card__label">Prochain bus</span>
+              <span className="mobile-arrivals-card__label">Prochain départ</span>
             </div>
             {nextArrival?.sourceType ? (
               <span className={`next-arrival-card__source${isNextArrivalRealtime ? " next-arrival-card__source--realtime" : ""}`}>
@@ -827,7 +465,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
                 state.loading,
                 state.error,
                 "Recherche du prochain passage...",
-                "Aucun bus visible pour cet arrêt.",
+                "Aucun horaire disponible pour cet arrêt.",
                 "Temps réel indisponible pour le prochain passage."
               )}
             </p>
@@ -839,7 +477,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
             }`}
           >
             <div className="mobile-arrivals-card__item-header">
-              <span className="mobile-arrivals-card__label">Bus suivant</span>
+              <span className="mobile-arrivals-card__label">Départ suivant</span>
             </div>
             {followingArrival?.sourceType ? (
               <span className={`next-arrival-card__source${isFollowingArrivalRealtime ? " next-arrival-card__source--realtime" : ""}`}>
@@ -855,22 +493,22 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
                 followingArrival,
                 state.loading,
                 state.error,
-                "Recherche du bus suivant...",
-                "Aucun autre bus visible pour cet arrêt.",
-                "Temps réel indisponible pour le bus suivant."
+                "Recherche du départ suivant...",
+                "Aucun autre horaire disponible pour cet arrêt.",
+                "Temps réel indisponible pour le départ suivant."
               )}
             </p>
           </section>
         </div>
 
-        {showMobileDiagram ? (
+        {showMobileDiagram && displayedCanonicalStops.length>0 ? (
           <div className="mobile-arrivals-card__diagram">
-            <p className="update-caption">Position des bus{displayedCanonicalStops.length > 4 ? " · faites défiler le schéma →" : ""}</p>
-            {positionedVehicles.length === 0 ? <p className="update-caption">Aucun véhicule localisé sur ce trajet pour le moment.</p> : null}
+            <p className="update-caption">Position des véhicules{displayedCanonicalStops.length > 4 ? " · faites défiler le schéma →" : ""}</p>
+            {positionedVehicles.length === 0 ? <p className="update-caption">Aucune position vérifiée.</p> : null}
             <div className="line-diagram__svg-frame">
               <svg className="line-diagram__svg" style={displayedCanonicalStops.length <= 4 ? { minWidth: "100%" } : undefined} viewBox={`0 0 ${projection.width} ${projection.height}`} role="img">
                 <title>{`Schéma fusionné pour ${selection.stop.name} vers ${selection.directionName}`}</title>
-                <desc>{`Plusieurs lignes TCL sont projetées sur un seul axe horizontal.`}</desc>
+                <desc>{`Schéma des arrêts du réseau ${selectedCity?.networkLabel}.`}</desc>
 
                 <line
                   className="diagram-rail"
@@ -897,7 +535,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
                     key={stop.stopId}
                     stop={stop}
                     lineY={projection.lineY}
-                    isSelected={stop.stopName === selection.stop.name}
+                    isSelected={stop.stopId === terminalCanonicalKey}
                     showLabel={mobileStopLabelIds.has(stop.stopId)}
                   />
                 ))}
@@ -922,7 +560,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
 
       <div className="line-diagram-layout__desktop-arrival">
         <NextArrivalCard
-          title="Prochain bus"
+          title="Prochain départ"
           stopName={selection.stop.name}
           arrival={nextArrival}
           loading={state.loading}
@@ -942,15 +580,15 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
 
       <div className="line-diagram-layout__desktop-arrival">
         <NextArrivalCard
-          title="Bus suivant"
+          title="Départ suivant"
           stopName={selection.stop.name}
           arrival={followingArrival}
           loading={state.loading}
           error={state.error}
           standalone
-          loadingMessage="Recherche du bus suivant..."
-          emptyMessage="Aucun autre bus visible pour cet arrêt."
-          unavailableMessage="Temps réel indisponible pour le bus suivant."
+          loadingMessage="Recherche du départ suivant..."
+          emptyMessage="Aucun autre horaire disponible pour cet arrêt."
+          unavailableMessage="Temps réel indisponible pour le départ suivant."
           badge={
             followingArrival
               ? {

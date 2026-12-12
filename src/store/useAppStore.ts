@@ -1,3 +1,4 @@
+import { readPreference, writePreference } from "../store/persistence";
 import {
   createElement,
   createContext,
@@ -33,7 +34,7 @@ function loadInitialCity(): {
     };
   }
 
-  const storedCityId = window.localStorage.getItem(CITY_STORAGE_KEY);
+  const storedCityId = readPreference(CITY_STORAGE_KEY);
   const storedCity = getCityById(storedCityId);
 
   if (storedCity) {
@@ -61,7 +62,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }): ReactEl
     }
 
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(CITY_STORAGE_KEY, nextCity.id);
+      writePreference(CITY_STORAGE_KEY, nextCity.id);
     }
 
     setCityState({

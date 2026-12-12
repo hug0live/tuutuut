@@ -24,27 +24,44 @@ def instant(ms):
     return datetime.fromtimestamp(ms/1000, timezone.utc)
 
 
-def config(c='t2c', count=1, **opts):
+def config(c='t2c', count=1, certified=False, **opts):
     source = deepcopy(DATA[c])
     selections = source['selections'][:count]
-    return dict(city=CITIES[c], selections=selections, catalog=deepcopy(CATALOGS[c]),
+    catalog = deepcopy(CATALOGS[c])
+    # Contrat de quai explicite du banc. Aucun rapprochement sur les libellés.
+    parents = {'PAGAA': 'P', 'PAGAR': 'P', 'VEGNA': 'V', 'VEGNR': 'V', '7337': 'H'}
+    for stop in catalog['stops']:
+        if stop['id'] in parents:
+            stop['parentStation'] = parents[stop['id']]
+    for item, parent in zip(selections, ['H'] if c == 'tbm' else ['P', 'V']):
+        item['id'] = item['stop']['id'] = 'stop-group:parent:' + parent
+    line = catalog['lines'][0]
+    line['patterns'] = [p for p in line['patterns'] if p['id'] in
+                        ('A:0:e05500d04d', 'A:1:2f55e1affe', '59:0:34d66347b5')]
+    if certified:
+        # Identités de test distinctes des véhicules enregistrés.
+        row = source['lots'][0]['data'][2]
+        row.update(id=98764, ref='test:Vehicle:98764')
+        row['activity'].update(markerId='test:Marker:98764')
+        source['lots'][0]['data'] = [row]
+    return dict(city=CITIES[c], selections=selections, catalog=catalog, certified=certified,
                 network=source['network']['data'], rows=source['lots'][0]['data'],
                 second=[], hold=opts.pop('hold', []), **opts)
 
 
 def two_lines(cycle=False):
-    cfg = config()
+    cfg = config(certified=True)
     line = deepcopy(cfg['catalog']['lines'][0])
     line.update(id='Y', shortName='Y')
     if cycle:
         for pattern in line['patterns']:
             pattern['stopIds'][:3] = reversed(pattern['stopIds'][:3])
     cfg['catalog']['lines'].append(line)
-    cfg['network']['lines'].append(dict(id=99000, number='Y', archivedAt=None))
+    cfg['network']['lines'].append(dict(id=99000, number='Y', archivedAt=None, type='TRAMWAY', references=['test:Line:Y']))
     item = deepcopy(cfg['selections'][0]['lines'][0])
     item['line'].update(id='Y', shortName='Y')
     cfg['selections'][0]['lines'].append(item)
-    row = deepcopy(cfg['rows'][2])
+    row = deepcopy(cfg['rows'][0])
     row.update(id=98765, ref='T2C::Vehicle:98765')
     row['activity'].update(lineId=99000, markerId='T2C::VehicleTracking:98765')
     cfg['second'] = [row]
@@ -126,16 +143,17 @@ def draft(p, index):
 
 def startup():
     for mode in URLS:
-        with page(config(hold=['X']), mode) as p:
+        with page(config(hold=['X'], certified=True), mode) as p:
             advance(p, 100)
             assert len(calls(p)) == 1
             s = snap(p, 'net.hold=[];net.release()')
+            assert s['markers'] == ['98764'], s
             renders = [json.loads(x) for x in p.evaluate('net.renders')]
             check('Q01.1', mode+' publication à 100 ms', bool(s['meta']) and not s['loading'], True)
             check('Q01.1', mode+' états publiés', len([x for x in renders if x[1]]), 1)
             check('Q01.1', mode+' avant poll', len(calls(p)), 1)
             check('Q01.1', mode+' état vide après résolution', not (s['meta'] or s['loading']), False)
-    with page(config()) as p:
+    with page(config(certified=True)) as p:
         warm(p)
         p.evaluate("net.hold=['X'];net.calls=[]")
         advance(p, 10000)
@@ -197,7 +215,7 @@ def polling():
         s = advance(p, 7900)
         check('Q05.1', 'Y à 8 s', [calls(p, 'Y')[-1]['aborted'], s['warning']], [True, 1])
         check('Q05.1', 'aucun lot précédent', '98765' in s['markers'], False)
-    with page(config(count=2)) as p:
+    with page(config(count=2, certified=True)) as p:
         warm(p)
         p.evaluate("net.hold=['X'];net.calls=[];net.rows=[]")
         advance(p, 10000)
@@ -226,7 +244,7 @@ def polling():
         check('Q05.3', 'nouvel essai', len(calls(p, 'catalog')) >= 2, True)
     errors = set()
     for mode in [503, 403, 429, 'html', 'json', 'timeout']:
-        with page(config()) as p:
+        with page(config(certified=True)) as p:
             warm(p)
             p.evaluate('m=>net.mode=m', mode)
             s = advance(p, 10000)
@@ -253,7 +271,7 @@ def polling():
 
 
 def expiry():
-    with page(config()) as p:
+    with page(config(certified=True)) as p:
         warm(p)
         advance(p, 2000)
         p.context.set_offline(True)
@@ -263,7 +281,7 @@ def expiry():
                 p.clock.fast_forward(348000)
                 s = snap(p)
             check('Q17.1', label, [len(s['markers']), s['real']], [0, 0])
-    with page(config()) as p:
+    with page(config(certified=True)) as p:
         warm(p)
         snap(p, """net.hold=['X']; Object.defineProperty(document,'visibilityState',
             {configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'))""")
@@ -272,7 +290,7 @@ def expiry():
           document.dispatchEvent(new Event('visibilitychange')); return snapshot()}""")
         check('Q17.2', 'première image', [len(s['markers']), s['real']], [0, 0])
     for offset in [-30000, 0]:
-        with page(config()) as p:
+        with page(config(certified=True)) as p:
             warm(p)
             p.clock.fast_forward(70000)
             p.clock.set_system_time(instant(DATA['t2c']['lots'][0]['ms']+offset))
@@ -284,15 +302,18 @@ def display():
     for width in [390, 1500]:
         for city in DATA:
             with page(config(city), width=width) as p:
-                s = warm(p)
+                s = advance(p, 10000)
+                assert calls(p) and s['meta'] and p.locator('.combined-diagram .diagram-rail').count()
                 desc = ' '.join(p.locator('svg desc').all_text_contents())
                 accessible = p.locator('body').aria_snapshot()
                 label = f'{city} {width}'
                 check('Q23.2', label+' bus', bool(re.search(r'\bbus\b', s['cards']+' '+accessible, re.I)), False)
                 check('Q23.2', label+' réseau', 'TCL' in desc, False)
+                check('Q23.2', label+' libellé exact', city.upper() in desc, True)
                 check('Q23.2', label+' flèches', len(s['markers']), 0)
                 if city == 'tbm':
-                    assert '9377' in s['markers']
+                    assert p.evaluate('net.rows.some(r=>r.id===9377)')
+                    check('Q18.1', label+' marqueur non prouvé', '9377' in s['markers'], False)
                     check('Q18.1', label+' extrapolation', [s['real'], 'approche' in s['cards']], [0, False])
         cfg = config()
         cfg['rows'] = []
@@ -300,7 +321,7 @@ def display():
         cfg['catalog']['theoreticalTimetables'] = dict(
             services=[dict(id='39', days='1111111', startDate='20261211', endDate='20261211')],
             exceptions={})
-        stop = next(s for s in cfg['catalog']['stops'] if s['name'] == 'La Pardieu Gare')
+        stop = next(s for s in cfg['catalog']['stops'] if s['id'] == 'PAGAA')
         cfg['catalog']['theoreticalTimetables']['stopSchedules'] = {'A|0|'+stop['id']: [[0, [79026]]]}
         with page(cfg, width=width) as p:
             advance(p, 10000)
@@ -322,8 +343,8 @@ def display():
             s = advance(p, 10000)
             check('B39', str(width)+' point calculé', [s['markers'], s['real']], [[], 0])
             check('B39', str(width)+' arbre accessible', 'Temps réel' in p.locator('body').aria_snapshot(), False)
-        cfg = config()
-        cfg['rows'] = [deepcopy(cfg['rows'][2]) for _ in range(7)]
+        cfg = config(certified=True)
+        cfg['rows'] = [deepcopy(cfg['rows'][0]) for _ in range(7)]
         for i, row in enumerate(cfg['rows']):
             row.update(id=i+1, ref=f'T2C::Vehicle:{i+1}')
             row['activity']['markerId'] = f'T2C::VehicleTracking:{i+1}'

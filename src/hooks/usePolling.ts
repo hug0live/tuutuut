@@ -12,7 +12,7 @@ export function usePolling(
 ): void {
   const { enabled = true, immediate = true } = options;
   const savedCallback = useRef(callback);
-  const running = useRef(false);
+
 
   useEffect(() => {
     savedCallback.current = callback;
@@ -23,22 +23,23 @@ export function usePolling(
       return undefined;
     }
 
+    let running = false;
     let disposed = false;
     let timeoutId: number | undefined;
     const runCallback = async () => {
       window.clearTimeout(timeoutId);
       if (disposed) return;
-      if (running.current || document.visibilityState === "hidden" || !navigator.onLine) {
+      if (running || document.visibilityState === "hidden" || !navigator.onLine) {
         timeoutId = window.setTimeout(runCallback, intervalMs);
         return;
       }
-      running.current = true;
+      running = true;
       try {
         await savedCallback.current();
       } catch (error) {
         console.warn("Actualisation indisponible.", error);
       } finally {
-        running.current = false;
+        running = false;
         if (!disposed) {
           window.clearTimeout(timeoutId);
           timeoutId = window.setTimeout(runCallback, intervalMs);

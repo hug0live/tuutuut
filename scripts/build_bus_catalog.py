@@ -125,6 +125,7 @@ def main() -> int:
             stops[stop_id] = {
                 "id": stop_id,
                 "name": row["stop_name"].strip(),
+                **({"parentStation": row["parent_station"]} if row.get("parent_station") else {}),
                 "lat": float(row["stop_lat"]) if row.get("stop_lat") else None,
                 "lon": float(row["stop_lon"]) if row.get("stop_lon") else None,
             }

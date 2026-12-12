@@ -23,7 +23,7 @@ def serve(stack, mode):
     env = {**os.environ, 'NODE_ENV': mode, 'VITE_BASE_PATH': '/',
            'VITE_APP_LAST_UPDATED_AT': '2026-12-11T20:56:35Z',
            'VITE_BUS_TRACKER_PROXY_PATH': '/api/bus-tracker'}
-    subprocess.run(['node_modules/.bin/vite', 'build', '--outDir', path, '--logLevel', 'error'],
+    subprocess.run(['node_modules/.bin/vite', 'build', '--config', 'tests/v2/vite.config.mjs', '--outDir', path, '--logLevel', 'error'],
                    env=env, check=True, stdout=subprocess.DEVNULL)
     code = next((path / 'assets').glob('index-*.js')).read_text()
     assert ('react.development.js' in code or 'react.devtools' in code or 'React DevTools' in code) == (mode == 'development')

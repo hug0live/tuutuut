@@ -1,0 +1,128 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAppStore } from '../store/useAppStore'
+import { usePolling } from './usePolling'
+import type { LineStop, RealtimePassage, VehiclePosition, WatchSelection } from '../domain/types'
+import type { Coverage } from '../engine/schedule'
+
+type Item = WatchSelection['lines'][number]
+export type LoadedLine = Item & {
+  lineStops: LineStop[]
+  vehicles: VehiclePosition[]
+  updatedAt: string | null
+  passages: RealtimePassage[]
+  error: string | null
+}
+
+type Subscriber = {
+  selection: WatchSelection
+  item: Item
+  publish: (result: LoadedLine) => void
+}
+
+function reason(error: unknown) {
+  return error instanceof Error ? error.message : 'Données indisponibles'
+}
+
+// Un abonnement par ligne. La mutualisation du transport et les délais sont
+// gérés en dessous de l'abonnement, par Requests.
+export function LineSubscription({ selection, item, publish }: Subscriber) {
+  const { transportAdapter: adapter } = useAppStore()
+  const pending = useRef<AbortController | null>(null)
+  const origin = useRef(Date.now() - performance.now())
+  const { line, direction } = item
+  const stop = selection.stop.id
+  function empty(error: string | null): LoadedLine {
+    return { ...item, lineStops: [], vehicles: [], updatedAt: null, passages: [], error }
+  }
+  useEffect(() => {
+    function suspend() {
+      if (navigator.onLine && document.visibilityState !== 'hidden') return
+      pending.current?.abort()
+      publish(empty('Actualisation suspendue'))
+    }
+    window.addEventListener('offline', suspend)
+    document.addEventListener('visibilitychange', suspend)
+    suspend()
+    return () => {
+      pending.current?.abort()
+      window.removeEventListener('offline', suspend)
+      document.removeEventListener('visibilitychange', suspend)
+    }
+  }, [publish, item])
+  usePolling(async () => {
+    if (!adapter) return
+    const controller = new AbortController()
+    pending.current = controller
+    const { signal } = controller
+    const result = empty(null)
+    const clockStable = () => Math.abs(Date.now() - performance.now() - origin.current) < 1000
+    try {
+      const lines = await adapter.getLinesByStop(stop)
+      const matched = lines.filter((x) => x.id === line.id && x.shortName === line.shortName)
+      const directions = matched[0]?.directions?.filter(
+        (d) => d.id === direction.id && d.name === direction.name,
+      )
+      if (matched.length !== 1 || directions?.length !== 1 || selection.directionName !== direction.name)
+        throw new Error('Arrêt ou direction à revalider')
+      result.lineStops = await adapter.getLineStops(line.id, direction.id, stop)
+      if (signal.aborted) return
+      try {
+        result.vehicles = await adapter.getRealtimeVehicles(line.id, direction.id, stop, signal)
+        if (adapter.source.realtime) result.updatedAt = new Date().toISOString()
+        else result.error = 'Suivi direct non disponible'
+      } catch (error) {
+        result.error = reason(error)
+      }
+      if (signal.aborted) return
+      result.passages = await adapter.getRealtimePassages(stop, [
+        {
+          lineId: line.id,
+          directionId: direction.id,
+          anchorStopId: stop,
+          vehicles: result.vehicles,
+        },
+      ])
+      const coverage = (result.passages as { coverage?: Coverage }).coverage
+      if (coverage === 'EXPIRED')
+        result.error = [result.error, 'Calendrier expiré'].filter(Boolean).join(' · ')
+      if (coverage === 'FUTURE')
+        result.error = [result.error, 'Calendrier à venir'].filter(Boolean).join(' · ')
+      if (!clockStable()) throw new Error('Horloge à vérifier')
+    } catch (error) {
+      if (!signal.aborted) publish(empty(reason(error)))
+      return
+    }
+    if (!signal.aborted) publish(result)
+  }, 10000)
+  return null
+}
+
+export function useLineData(selection: WatchSelection) {
+  const [results, setResults] = useState<Map<Item, LoadedLine>>(() => new Map())
+  const [time, tick] = useState(Date.now)
+  const publish = useCallback(
+    (row: LoadedLine) => {
+      const item = selection.lines.find((i) => i.line === row.line && i.direction === row.direction)
+      if (item) setResults((previous) => new Map(previous).set(item, row))
+    },
+    [selection],
+  )
+  const lines = selection.lines.flatMap((item) => results.get(item) ?? [])
+  const passages = lines.flatMap((row) => row.passages)
+  const nowMs = Math.max(time, Date.now())
+  const deadline = Math.min(
+    ...lines
+      .flatMap((row) => [
+        ...row.vehicles.map((v) => v.expiresAt ?? Infinity),
+        ...row.passages.map((p) => Math.min(p.expiresAt ?? Infinity, Date.parse(p.expectedAt))),
+      ])
+      .filter((t) => t > nowMs),
+  )
+  useEffect(() => {
+    const timer = window.setTimeout(() => tick(Date.now()), Math.min(1000, deadline - nowMs))
+    return () => window.clearTimeout(timer)
+  }, [deadline, nowMs])
+  const error =
+    lines.flatMap((row) => (row.error ? [row.line.shortName + ' · ' + row.error] : [])).join(' / ') || null
+  return { publish, nowMs, state: { lines, passages, error, loading: !lines.length } }
+}

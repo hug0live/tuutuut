@@ -176,6 +176,11 @@ export class Requests {
         throw new Rejected('HTTP_' + response.status)
       }
       if (response.headers?.get('Content-Type')?.includes('html')) throw new Rejected('HTML')
+      if (
+        response.headers?.get('Content-Type')?.includes('text/plain') &&
+        (await response.clone().text()).trimStart().startsWith('<')
+      )
+        throw new Rejected('HTML')
       try {
         return (await response.json()) as unknown
       } catch {

@@ -40,7 +40,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (shouldBypassCache(requestUrl)) {
+  if (shouldBypassCache(requestUrl, request)) {
     event.respondWith(fetch(request));
     return;
   }
@@ -59,8 +59,11 @@ function shouldUseNetworkFirst(requestUrl) {
   return !requestUrl.pathname.includes("/assets/");
 }
 
-function shouldBypassCache(requestUrl) {
-  return requestUrl.pathname.startsWith("/api/");
+function shouldBypassCache(requestUrl, request) {
+  const path = requestUrl.pathname;
+  if (path.startsWith("/api/")) return true;
+  if (request.mode === "navigate") return !/\/(?:[^/]+\.html)?$/.test(path);
+  return !/\/assets\/[^/]+\.(?:js|css|json|woff2|svg|png)$/.test(path);
 }
 
 async function handleNetworkFirstRequest(request) {

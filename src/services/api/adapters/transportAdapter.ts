@@ -39,7 +39,7 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
   const access = config.access ?? networkAccess
   const busTrackerProvider = new QualifiedProvider(config.networkId, access)
   return {
-    source: config.source,
+    source: { ...config.source, realtime: !!access },
     invalidate() {
       catalog.invalidate()
       busTrackerProvider.reset()

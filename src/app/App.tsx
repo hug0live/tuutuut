@@ -1,3 +1,4 @@
+import { readPreference, writePreference, useStorageWarning } from "../store/persistence";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { findLineDirection, getDirectionOptions } from "../domain/lineDirections";
 import type { Line, LineDirection, Stop, WatchSelection, WatchSelectionLine } from "../domain/types";
@@ -89,6 +90,7 @@ function isWatchSelection(value: unknown): value is WatchSelection {
     typeof candidate.directionKey === "string" &&
     typeof candidate.directionName === "string" &&
     Array.isArray(candidate.lines) &&
+    candidate.lines.length > 0 &&
     candidate.lines.every((line) => isWatchSelectionLine(line))
   );
 }
@@ -119,7 +121,7 @@ function loadWatchSelections(cityId: string | null): WatchSelection[] {
     return [];
   }
 
-  const storedValue = window.localStorage.getItem(getWatchSelectionsStorageKey(cityId));
+  const storedValue = readPreference(getWatchSelectionsStorageKey(cityId));
 
   if (!storedValue) {
     return [];
@@ -143,7 +145,7 @@ function loadSelectedLineIdsByCity(): StoredSelectedLinesByCity {
     return { cities: {} };
   }
 
-  const storedValue = window.localStorage.getItem(SELECTED_LINES_STORAGE_KEY);
+  const storedValue = readPreference(SELECTED_LINES_STORAGE_KEY);
 
   if (!storedValue) {
     return { cities: {} };
@@ -179,7 +181,7 @@ function saveSelectedLineIds(cityId: string, selectedLineIds: string[]): void {
   storedValue.cities[cityId] = {
     selectedLineIds
   };
-  window.localStorage.setItem(SELECTED_LINES_STORAGE_KEY, JSON.stringify(storedValue));
+  writePreference(SELECTED_LINES_STORAGE_KEY, JSON.stringify(storedValue));
 }
 
 function getLinesCountLabel(lineCount: number): string {
@@ -187,6 +189,12 @@ function getLinesCountLabel(lineCount: number): string {
 }
 
 export function App(): JSX.Element {
+  const { selectedCity } = useAppStore();
+  return <CityDashboard key={selectedCity?.id ?? "none"} />;
+}
+
+function CityDashboard(): JSX.Element {
+  const storageWarning = useStorageWarning();
   const {
     nonBlockingError,
     selectedCity,
@@ -279,20 +287,11 @@ export function App(): JSX.Element {
   }, [draftLineIds, linesForDirection]);
 
   useEffect(() => {
-    setWatchSelections(loadWatchSelections(selectedCityId));
-    setSelectedLineIdsByCity(getStoredSelectedLineIds(selectedCityId));
-    setSearchQuery("");
-    setDraftStop(null);
-    setDraftDirectionKey("");
-    setDraftLineIds([]);
-  }, [selectedCityId]);
-
-  useEffect(() => {
     if (!selectedCityId) {
       return;
     }
 
-    window.localStorage.setItem(getWatchSelectionsStorageKey(selectedCityId), JSON.stringify(watchSelections));
+    writePreference(getWatchSelectionsStorageKey(selectedCityId), JSON.stringify(watchSelections));
   }, [selectedCityId, watchSelections]);
 
   useEffect(() => {
@@ -504,7 +503,7 @@ export function App(): JSX.Element {
                 <StopSelector
                   inputRef={searchRef}
                   query={searchQuery}
-                  onQueryChange={setSearchQuery}
+                  onQueryChange={(value) => { handleStopClear(); setSearchQuery(value); }}
                   results={stops}
                   loading={stopsLoading}
                   error={isCityReady ? stopsError : null}
@@ -516,7 +515,7 @@ export function App(): JSX.Element {
                 />
               </div>
 
-              {isCityReady && draftStop ? (
+              {isCityReady && (draftStop || searchQuery.trim()) ? (
                 <>
                   <label className="nav-field">
                     <span className="nav-field__label">Direction</span>
@@ -599,12 +598,13 @@ export function App(): JSX.Element {
       </header>
 
       <main className="dashboard-panel" id="departures">
+        {storageWarning && <p role="status">Stockage indisponible. Préférences conservées pour cette session uniquement.</p>}
         {isCityReady ? (
           <div className="dashboard-heading">
             <div>
               <span className="section-kicker">{selectedCityLabel}</span>
               <h1>Vos prochains départs</h1>
-              <p>{watchSelections.length > 0 ? "Vos arrêts enregistrés, actualisés automatiquement." : "Un arrêt, une direction. Et votre prochain bus."}</p>
+              <p>{watchSelections.length > 0 ? "Vos arrêts enregistrés, actualisés automatiquement." : "Un arrêt, une direction. Et votre prochain départ."}</p>
             </div>
             <button type="button" className="ghost-button" onClick={() => {
               setIsMobileMenuOpen(true);
@@ -622,7 +622,7 @@ export function App(): JSX.Element {
             <span className="section-kicker">Bienvenue à bord</span>
             <h2 id="city-selection-title">Choisissez votre ville</h2>
             <p>
-              Retrouvez les prochains bus de votre réseau. Votre ville sera mémorisée pour la prochaine visite.
+              Retrouvez les prochains départs de votre réseau. Votre ville sera mémorisée pour la prochaine visite.
             </p>
             <div className="city-selection-prompt__actions">
               {availableCities.map((city) => (

@@ -7,16 +7,6 @@ type VehicleMarkerProps = {
   scale?: number;
 };
 
-function getArrowPath(directionId?: string): string {
-  const normalizedDirection = directionId?.toLowerCase() ?? "";
-  const pointsLeft =
-    normalizedDirection.includes("inbound") ||
-    normalizedDirection.includes("retour") ||
-    normalizedDirection.includes("west");
-
-  return pointsLeft ? "M 6 -7 L -4 0 L 6 7" : "M -6 -7 L 4 0 L -6 7";
-}
-
 export function VehicleMarker({
   vehicle,
   lineColor,
@@ -34,14 +24,16 @@ export function VehicleMarker({
       <g transform={scale === 1 ? undefined : `scale(${scale})`}>
         <circle className="vehicle-marker__ring" r="18" fill="#fbf7ef" stroke={lineColor} strokeWidth="5" />
         <circle className="vehicle-marker__core" r="8.5" fill={lineColor} />
-        <path
-          d={getArrowPath(vehicle.directionId)}
+        {vehicle.groupSize ? (
+          <text y="4" textAnchor="middle" fill={textColor} fontSize="12">{vehicle.groupSize}</text>
+        ) : <path
+          d="M -6 -7 L 4 0 L -6 7"
           fill="none"
           stroke={textColor}
           strokeWidth="3"
           strokeLinecap="round"
           strokeLinejoin="round"
-        />
+        />}
       </g>
     </g>
   );
