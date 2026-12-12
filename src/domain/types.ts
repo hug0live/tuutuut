@@ -74,7 +74,8 @@ export type RealtimePassage = {
   expectedAt: string;
   minutesAway: number;
   status: RealtimePassageStatus;
-  sourceType?: "REALTIME" | "THEORETICAL";
+  publishedAt?: string;
+  sourceType?: "REALTIME" | "THEORETICAL" | "BOARD";
 };
 
 export type DataSourceMode = "tcl" | "t2c" | "tbm";

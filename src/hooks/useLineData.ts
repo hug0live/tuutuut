@@ -66,14 +66,6 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
         throw new Error('Arrêt ou direction à revalider')
       result.lineStops = await adapter.getLineStops(line.id, direction.id, stop)
       if (signal.aborted) return
-      try {
-        result.vehicles = await adapter.getRealtimeVehicles(line.id, direction.id, stop, signal)
-        if (adapter.source.realtime) result.updatedAt = new Date().toISOString()
-        else result.error = 'Suivi direct non disponible'
-      } catch (error) {
-        result.error = reason(error)
-      }
-      if (signal.aborted) return
       result.passages = await adapter.getRealtimePassages(stop, [
         {
           lineId: line.id,
@@ -82,6 +74,16 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
           vehicles: result.vehicles,
         },
       ])
+      if (signal.aborted) return
+      if (result.passages.length && clockStable()) publish({ ...result })
+      try {
+        result.vehicles = await adapter.getRealtimeVehicles(line.id, direction.id, stop, signal)
+        if (adapter.source.realtime) result.updatedAt = new Date().toISOString()
+        else result.error = 'Suivi direct non disponible'
+      } catch (error) {
+        result.error = reason(error)
+      }
+      if (signal.aborted) return
       const coverage = (result.passages as { coverage?: Coverage }).coverage
       if (coverage === 'EXPIRED')
         result.error = [result.error, 'Calendrier expiré'].filter(Boolean).join(' · ')

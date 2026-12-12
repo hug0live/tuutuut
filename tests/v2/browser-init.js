@@ -1,5 +1,5 @@
 // Exécuté avant React, dans un profil jetable. Aucune requête HTTP métier.
-function install({ city, selections, catalog, network, rows, fault, hold, second, certified }) {
+function install({ city, selections, catalog, network, rows, fault, hold, second, certified, board }) {
   delete Navigator.prototype.serviceWorker
   const key = 'tuutuut::watch-selections::' + city
   if (city) {
@@ -81,6 +81,7 @@ function install({ city, selections, catalog, network, rows, fault, hold, second
   )
   window.testAccess = {
     bindings,
+    board: () => board,
     proof(row, stops) {
       const m = measures.get(row.vehicleId)
       if (!m || stops.at(-1)?.stopId !== 'PAGAA' || stops.length < 3) return

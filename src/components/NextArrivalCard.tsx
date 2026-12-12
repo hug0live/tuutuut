@@ -19,7 +19,7 @@ type NextArrivalCardProps = {
   unavailableMessage?: string;
 };
 
-function formatEtaValue(arrival: EstimatedArrival | null, loading: boolean, error: string | null | undefined): string {
+export function formatArrivalValue(arrival: EstimatedArrival | null, loading: boolean, error: string | null | undefined): string {
   if (loading && !arrival) {
     return "...";
   }
@@ -28,7 +28,7 @@ function formatEtaValue(arrival: EstimatedArrival | null, loading: boolean, erro
     return error ? "Indispo" : "--";
   }
 
-  if (arrival.sourceType === "THEORETICAL") return formatExpectedTime(arrival.expectedAt);
+  if (arrival.sourceType !== "REALTIME") return formatExpectedTime(arrival.expectedAt);
 
   if (arrival.secondsAway < 60) {
     return `${Math.max(1, Math.round(arrival.secondsAway))} s`;
@@ -46,15 +46,16 @@ function formatExpectedTime(timestamp: string): string {
   }).format(new Date(timestamp));
 }
 
-function getArrivalSourceLabel(arrival: EstimatedArrival | null): string | null {
+export function getArrivalSourceLabel(arrival: EstimatedArrival | null): string | null {
   if (!arrival?.sourceType) {
     return null;
   }
 
+  if (arrival.sourceType === "BOARD") return "Prévision Bus Tracker";
   return arrival.sourceType === "REALTIME" ? "Temps réel" : "Théorique";
 }
 
-function getCaption(
+export function formatArrivalCaption(
   arrival: EstimatedArrival | null,
   loading: boolean,
   error: string | null | undefined,
@@ -72,6 +73,10 @@ function getCaption(
 
   if (arrival.sourceType === "THEORETICAL") {
     return `Horaire théorique à ${formatExpectedTime(arrival.expectedAt)}`;
+  }
+
+  if (arrival.sourceType === "BOARD" && arrival.publishedAt) {
+    return `Départ selon le tableau de ${formatExpectedTime(arrival.publishedAt)}`;
   }
 
   return `Prévu à ${formatExpectedTime(arrival.expectedAt)}`;
@@ -125,9 +130,9 @@ export function NextArrivalCard({
         </span>
       ) : null}
 
-      <strong className="next-arrival-card__value">{formatEtaValue(arrival, loading, error)}</strong>
+      <strong className="next-arrival-card__value">{formatArrivalValue(arrival, loading, error)}</strong>
       <p className="next-arrival-card__caption">
-        {getCaption(arrival, loading, error, loadingMessage, emptyMessage, unavailableMessage)}
+        {formatArrivalCaption(arrival, loading, error, loadingMessage, emptyMessage, unavailableMessage)}
       </p>
       <p className="next-arrival-card__stop">à {stopName}</p>
     </aside>

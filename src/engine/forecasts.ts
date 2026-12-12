@@ -29,6 +29,7 @@ export function departures(
   stopRef: string,
   now: number,
   budget: number,
+  destination?: string,
 ): Forecast[] {
   const at = board.at
   if (
@@ -46,6 +47,7 @@ export function departures(
       row.lineId !== lineId ||
       row.lineNetworkId !== networkId ||
       row.stopRef !== stopRef ||
+      (destination !== undefined && row.destination !== destination) ||
       !permitted(row, 'departure')
     )
       return []

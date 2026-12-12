@@ -1,10 +1,10 @@
 import { Feed } from './bindings'
 import { Tracks } from './motion'
 import { assess } from './verification'
-import type { Access } from './access'
+import type { Access, Board } from './access'
 import type { LineStop, VehiclePosition, RealtimePassage } from '../domain/types'
 import { departures } from './forecasts'
-import type { Json } from './acquisition'
+import { text } from './acquisition'
 export class QualifiedProvider {
   private feed: Feed
   private tracks = new Map<string, Tracks>()
@@ -89,14 +89,25 @@ export class QualifiedProvider {
     lineId: string,
     stopId: string,
     now: number,
-    board?: { data: Json; budget: number; ref: string },
+    board?: Board,
+    direction?: string,
   ): RealtimePassage[] {
     const active = this.access?.bindings.filter(
       (x) => x.networkId === this.network && x.route === lineId && x.from <= now && now < x.until,
     )
     const link = active?.[0]
-    if (!board || !link || active?.length !== 1) return []
-    return departures(board.data, this.network, link.lineId, board.ref, now, board.budget)
+    if (
+      !board ||
+      !link ||
+      active?.length !== 1 ||
+      board.revision !== link.revision ||
+      !direction ||
+      board.direction !== direction ||
+      board.stopId !== stopId ||
+      !text(board.destination)
+    )
+      return []
+    return departures(board.data, this.network, link.lineId, board.ref, now, board.budget, board.destination)
       .filter((x) => x.source === 'BT')
       .map((x) => ({
         lineId,
@@ -104,7 +115,9 @@ export class QualifiedProvider {
         expectedAt: x.time,
         expiresAt: Math.min(x.expires, link.until),
         status: 'SCHEDULED',
-        sourceType: 'REALTIME',
+        sourceType: 'BOARD',
+        publishedAt: x.at,
+        directionId: direction,
         minutesAway: Math.round((Date.parse(x.time) - now) / 60000),
       }))
   }

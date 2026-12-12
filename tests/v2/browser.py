@@ -112,6 +112,7 @@ def page(cfg, mode='production', width=1500, observer=False):
     p.set_default_timeout(4000)
     p.on('pageerror', lambda e: errors.append(e.stack))
     now = DATA['tbm' if cfg['city'] == 'bordeaux' else 't2c']['lots'][0]['ms']
+    now = cfg.get('now', now)
     p.clock.install(time=instant(now-60000))
     p.clock.pause_at(instant(now))
     if observer:
@@ -343,6 +344,29 @@ def display():
             s = advance(p, 10000)
             check('B39', str(width)+' point calculé', [s['markers'], s['real']], [[], 0])
             check('B39', str(width)+' arbre accessible', 'Temps réel' in p.locator('body').aria_snapshot(), False)
+        # Citation réelle du tableau de Bordeaux et événement GTFS de test indépendant.
+        # La liste de véhicules est bloquée, puis vide. La citation expire à +60 s.
+        data = json.loads((HERE / 'fixtures/tbm-quai.json').read_text())['event']['stopDepartures']['departures']
+        board = dict(ref='TBM:StopPoint:4585', stopId='stop-group:4585', direction='0', revision='r',
+                     destination='Le Haillan Rostand', data=data, budget=60000)
+        cfg = config('tbm', board=board, hold=['X'], now=int(datetime.fromisoformat(data['at']).timestamp()*1000)+1)
+        cfg['rows'] = []
+        cfg['selections'][0].update(id=board['stopId'], stop=dict(id=board['stopId'], name='Stade Chaban Delmas'))
+        cfg['catalog']['theoreticalTimetables'] = dict(
+            services=[dict(id='s', days='1111111', startDate='20261211', endDate='20261211')],
+            exceptions={}, stopSchedules={}, events={'59|0|4585': [[0, 'test', 25, 81960, 81960]]})
+        with page(cfg, width=width) as p:
+            s = advance(p, 100)
+            assert calls(p)
+            a11y = p.locator('body').aria_snapshot()
+            for label, text in [('cartes', s['cards']), ('accessibilité', a11y)]:
+                for value in ('Prévision Bus Tracker', 'tableau de 22:38', '22:55', 'Théorique', '22:46'):
+                    check('B39', str(width)+' '+label+' '+value, value in text, True)
+            check('B39', str(width)+' prévision sans suivi', [s['markers'],s['real']], [[],0])
+            snap(p, 'net.hold=[];net.release()')
+            s = advance(p, 59899)
+            check('B39', str(width)+' échéance du tableau', ['Prévision Bus Tracker' in s['cards'],
+                  'Théorique' in s['cards']], [False, True])
         cfg = config(certified=True)
         cfg['rows'] = [deepcopy(cfg['rows'][0]) for _ in range(7)]
         for i, row in enumerate(cfg['rows']):

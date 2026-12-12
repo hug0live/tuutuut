@@ -11,7 +11,8 @@ export type EstimatedArrival = {
   minutesAway: number;
   expectedAt: string;
   status: RealtimePassageStatus;
-  sourceType?: "REALTIME" | "THEORETICAL";
+  publishedAt?: string;
+  sourceType?: "REALTIME" | "THEORETICAL" | "BOARD";
 };
 
 // ponytail: fixed travel time per segment; use timetable or measured durations when available.

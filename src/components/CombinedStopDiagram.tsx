@@ -7,7 +7,7 @@ import type { LineStop, RealtimePassage, VehiclePosition, WatchSelection } from 
 import { useAppStore } from "../store/useAppStore";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
-import { NextArrivalCard } from "./NextArrivalCard";
+import { NextArrivalCard, formatArrivalValue, formatArrivalCaption, getArrivalSourceLabel } from "./NextArrivalCard";
 import { StopMarker } from "./StopMarker";
 import { VehicleMarker } from "./VehicleMarker";
 
@@ -130,6 +130,7 @@ function toEstimatedArrival(passage: RealtimePassage, nowMs: number): EstimatedA
   const secondsAway = Math.max(0, Math.round((expectedAtMs - nowMs) / 1000));
 
   return {
+    ...(passage.publishedAt ? {publishedAt: passage.publishedAt} : {}),
     ...(passage.vehicleId ? {vehicleId: passage.vehicleId} : {}),
     lineId: passage.lineId,
     ...(passage.tripId ? {tripId: passage.tripId} : {}),
@@ -157,55 +158,6 @@ function dedupeRealtimeArrivals(arrivals: CombinedNextArrival[]): CombinedNextAr
     seen.add(key);
     return true;
   });
-}
-
-function formatArrivalValue(arrival: EstimatedArrival | null, loading: boolean, error: string | null): string {
-  if (loading && !arrival) {
-    return "...";
-  }
-
-  if (!arrival) {
-    return error ? "Indispo" : "--";
-  }
-
-  if (arrival.sourceType === "THEORETICAL") return formatExpectedTime(arrival.expectedAt);
-
-  if (arrival.secondsAway < 60) {
-    return `${Math.max(1, Math.round(arrival.secondsAway))} s`;
-  }
-
-  return `${Math.max(1, Math.round(arrival.secondsAway / 60))} min`;
-}
-
-function formatExpectedTime(timestamp: string): string {
-  return new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "Europe/Paris",
-    hour: "2-digit",
-    minute: "2-digit"
-  }).format(new Date(timestamp));
-}
-
-function formatArrivalCaption(
-  arrival: EstimatedArrival | null,
-  loading: boolean,
-  error: string | null,
-  loadingMessage: string,
-  emptyMessage: string,
-  unavailableMessage: string
-): string {
-  if (loading && !arrival) {
-    return loadingMessage;
-  }
-
-  if (!arrival) {
-    return error ? unavailableMessage : emptyMessage;
-  }
-
-  if (arrival.sourceType === "THEORETICAL") {
-    return `Horaire théorique à ${formatExpectedTime(arrival.expectedAt)}`;
-  }
-
-  return `Prévu à ${formatExpectedTime(arrival.expectedAt)}`;
 }
 
 export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JSX.Element {
@@ -305,8 +257,14 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     );
     return arrivalsFromPassages;
   }, [nowMs, selection.lines, state.lines, state.passages]);
-  const nextArrival = arrivalCandidates[0] ?? null;
-  const followingArrival = arrivalCandidates[1] ?? null;
+  // Un espace par provenance si les deux existent. Ne pas annoncer le second
+  // comme une autre course en l'absence de preuve de jointure.
+  const scheduled = arrivalCandidates.filter(a=>a.sourceType==="THEORETICAL");
+  const announced = arrivalCandidates.filter(a=>a.sourceType!=="THEORETICAL");
+  const mixed = announced.length>0 && scheduled.length>0;
+  const nextArrival = announced[0] ?? scheduled[0] ?? null;
+  const followingArrival = (mixed ? scheduled[0] : arrivalCandidates[1]) ?? null;
+  const followingTitle = mixed ? "Horaire planifié" : "Départ suivant";
   const isNextArrivalRealtime = nextArrival?.sourceType === "REALTIME";
   const isFollowingArrivalRealtime = followingArrival?.sourceType === "REALTIME";
   const showMobileDiagram = !(state.loading && state.lines.length === 0) && !(state.error && state.lines.length === 0);
@@ -454,7 +412,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
             </div>
             {nextArrival?.sourceType ? (
               <span className={`next-arrival-card__source${isNextArrivalRealtime ? " next-arrival-card__source--realtime" : ""}`}>
-                {isNextArrivalRealtime ? "Temps réel" : "Théorique"}
+                {getArrivalSourceLabel(nextArrival)}
               </span>
             ) : null}
             {nextArrival ? <span className="arrival-line-label">Ligne {nextArrival.lineShortName}</span> : null}
@@ -477,11 +435,11 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
             }`}
           >
             <div className="mobile-arrivals-card__item-header">
-              <span className="mobile-arrivals-card__label">Départ suivant</span>
+              <span className="mobile-arrivals-card__label">{followingTitle}</span>
             </div>
             {followingArrival?.sourceType ? (
               <span className={`next-arrival-card__source${isFollowingArrivalRealtime ? " next-arrival-card__source--realtime" : ""}`}>
-                {isFollowingArrivalRealtime ? "Temps réel" : "Théorique"}
+                {getArrivalSourceLabel(followingArrival)}
               </span>
             ) : null}
             {followingArrival ? <span className="arrival-line-label">Ligne {followingArrival.lineShortName}</span> : null}
@@ -580,7 +538,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
 
       <div className="line-diagram-layout__desktop-arrival">
         <NextArrivalCard
-          title="Départ suivant"
+          title={followingTitle}
           stopName={selection.stop.name}
           arrival={followingArrival}
           loading={state.loading}

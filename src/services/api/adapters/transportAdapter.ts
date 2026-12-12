@@ -62,16 +62,21 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
           if (!req.vehicles)
             await this.getRealtimeVehicles(req.lineId, req.directionId, req.anchorStopId).catch(() => [])
           const now = Date.now()
-          const board = req.directionId
-            ? access?.board?.(req.lineId, stopId, req.directionId, now)
-            : undefined
-          return busTrackerProvider.getPassages(req.lineId, stopId, now, board)
+          const board =
+            req.directionId && req.mode !== 'arrivals'
+              ? access?.board?.(req.lineId, stopId, req.directionId, now)
+              : undefined
+          return busTrackerProvider.getPassages(req.lineId, stopId, now, board, req.directionId)
         }),
       )
       const planned = schedule(runtime, stopId, requests, Date.now())
       if (!rows.some((x) => x.length)) return planned
       return withCoverage(
-        [...rows.flat(), ...planned].sort((a, b) => a.expectedAt.localeCompare(b.expectedAt)).slice(0, 16),
+        rows
+          .flat()
+          .sort((a, b) => Date.parse(a.expectedAt) - Date.parse(b.expectedAt))
+          .slice(0, 16)
+          .concat(planned),
         'AVAILABLE',
       )
     },
