@@ -117,6 +117,14 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
       try {
         const vehicles = await adapter.getRealtimeVehicles(line.id, direction.id, stop, signal, gps.current, result.passages)
         if (vehicles.lineStops) result.lineStops = vehicles.lineStops
+        if (vehicles.courseRoutes?.length) {
+          const routes = new Map(vehicles.courseRoutes.map(r=>[r.passage,r.stops]))
+          const coverage = (result.passages as {coverage?: Coverage}).coverage
+          result.passages = Object.assign(result.passages.map(p => {
+            const stops = routes.get(p)
+            return stops ? {...p,approachStops:stops,approachSource:'BT' as const} : p
+          }), {coverage})
+        }
         result.vehicles = vehicles
         if (result.vehicles.length) result.updatedAt = new Date().toISOString()
         else if (!result.passages.some(p => p.sourceType === 'BOARD')) result.error = 'Aucune donnée temps réel disponible'

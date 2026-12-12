@@ -81,6 +81,8 @@ export type RealtimePassage = {
   physicalStopId?: string;
   scheduleMatchUnique?: boolean;
   origin?: boolean;
+  approachStops?: LineStop[];
+  approachSource?: 'GTFS' | 'BT';
   sourceType?: "REALTIME" | "THEORETICAL" | "BOARD";
   sourceJourney?: { marker: string; networkId: number; lineId: number; networkRef: string; stopRef: string };
 };

@@ -27,7 +27,10 @@ export function reconcilePassages(passages: RealtimePassage[], now: number): Rea
     const theory = candidates[0]!, board = predictions[0]!
     if (!theory.tripId || theory.scheduleMatchUnique !== true) continue
     replaced.add(theory)
+    const inheritApproach = !board.approachStops && theory.approachStops &&
+      (board.origin === undefined || board.origin === (theory.approachStops.length === 1));
     joined.set(board, { ...board, tripId: theory.tripId,
+      ...(inheritApproach ? { approachStops: theory.approachStops, approachSource: 'GTFS' as const } : {}),
       ...(theory.serviceDate ? { serviceDate: theory.serviceDate } : {}),
       ...(theory.stopSequence !== undefined ? { stopSequence: theory.stopSequence } : {}) })
   }

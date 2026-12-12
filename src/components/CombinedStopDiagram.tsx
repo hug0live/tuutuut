@@ -166,7 +166,15 @@ function dedupeRealtimeArrivals(arrivals: CombinedNextArrival[]): CombinedNextAr
 export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JSX.Element {
   const { selectedCity } = useAppStore();
   const { state, publish, nowMs } = useLineData(selection);
-  const displayedCanonicalStops = useMemo(() => buildCanonicalStops(state.lines), [state.lines]);
+  const upcoming = useMemo(() => reconcilePassages(state.passages, nowMs), [state.passages, nowMs]);
+  const nextByLine = selection.lines.map(({line,direction}) => upcoming.find(p =>
+    p.lineId === line.id && p.directionId === direction.id));
+  const displayedCanonicalStops = buildCanonicalStops(state.lines.map(row => {
+    const next = upcoming.find(p=>p.lineId===row.line.id && p.directionId===row.direction.id);
+    return next?.approachStops ? {...row,lineStops:next.approachStops} : row;
+  }));
+  const itineraryLabel = nextByLine.length===1 && nextByLine[0]?.approachSource
+    ? (nextByLine[0].approachSource==='BT' ? 'Itinéraire de la course annoncée' : 'Itinéraire du prochain départ · GTFS') : null;
   const terminalCanonicalKey = displayedCanonicalStops.at(-1)?.stopId ?? null;
   const receipt = state.lines.filter(row=>row.updatedAt)
     .map(row=>row.line.shortName+" · "+formatTime(row.updatedAt)).join(" / ") || (state.loading ? "En attente" : "indisponible");
@@ -280,9 +288,6 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
   const isFollowingArrivalRealtime = followingArrival?.sourceType === "REALTIME";
   const showMobileDiagram = !(state.loading && state.lines.length === 0) && !(state.error && state.lines.length === 0);
   // One stop on the diagram alone does not establish a departure terminus.
-  const upcoming = reconcilePassages(state.passages, nowMs);
-  const nextByLine = selection.lines.map(({line,direction}) => upcoming.find(p =>
-    p.lineId === line.id && p.directionId === direction.id));
   const departureTerminus = displayedCanonicalStops.length <= 1 && nextByLine.length > 0 &&
     nextByLine.every(p => p?.origin === true);
   const terminusPositionLabel = nextByLine.some(p => p?.sourceJourney)
@@ -340,6 +345,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           <div className="inline-warning">{state.error}</div>
         ) : null}
 
+        {itineraryLabel && !departureTerminus && displayedCanonicalStops.length>1 ? <p className="update-caption">{itineraryLabel}</p> : null}
         {departureTerminus ? <div className="line-diagram__svg-frame">
           <p><strong>Terminus de départ</strong></p>
           <p className="update-caption">{terminusPositionLabel}</p>
@@ -488,6 +494,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           </div>
         ) : showMobileDiagram && displayedCanonicalStops.length>1 ? (
           <div className="mobile-arrivals-card__diagram">
+            {itineraryLabel ? <p className="update-caption">{itineraryLabel}</p> : null}
             <p className="update-caption">Position des véhicules{displayedCanonicalStops.length > 4 ? " · faites défiler le schéma →" : ""}</p>
             {positionedVehicles.length === 0 ? <p className="update-caption">Aucune position vérifiée.</p> : null}
             <div className="line-diagram__svg-frame">

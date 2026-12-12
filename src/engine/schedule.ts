@@ -1,4 +1,5 @@
 import type { RealtimePassage } from '../domain/types'
+import { addScheduledApproaches } from './scheduledApproach'
 import type { RealtimePassageRequest } from '../services/api/tclClient'
 import {
   resolveStopIds,
@@ -179,6 +180,7 @@ export function schedule(
   for (const p of results) counts.set(matchKey(p), (counts.get(matchKey(p)) ?? 0) + 1)
   for (const p of results) p.scheduleMatchUnique = counts.get(matchKey(p)) === 1
   const rows = results.sort((a, b) => a.expectedAt.localeCompare(b.expectedAt)).slice(0, 16)
+  addScheduledApproaches(runtime, rows)
   return withCoverage(
     rows,
     rows.length

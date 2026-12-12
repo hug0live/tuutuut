@@ -162,7 +162,7 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
     window, s, lat:p.latitude, lon:p.longitude, trip }
 }
 
-export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], passages: RealtimePassage[], scope: object, signal?: AbortSignal): Promise<VehiclePosition[] & {lineStops?: LineStop[]}> {
+export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], passages: RealtimePassage[], scope: object, signal?: AbortSignal): Promise<VehiclePosition[] & {lineStops?: LineStop[]; courseRoutes?: {passage: RealtimePassage; stops: LineStop[]}[]}> {
   if (suspended || signal?.aborted) return []
   const session = sessions.get(scope)
   const history = session?.runtime === runtime ? session.history : new DeclaredGps()
@@ -171,7 +171,7 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
     (p.expiresAt ?? 0)>Date.now())
   const queue = rows.filter(p=>rows.filter(r=>r.sourceJourney?.marker===p.sourceJourney?.marker).length===1)
   const points: NonNullable<ReturnType<typeof observation>>[] = []
-  const routes: { stops: LineStop[]; expectedAt: number; expiresAt: number }[] = []
+  const routes: { passage: RealtimePassage; stops: LineStop[] }[] = []
   const controller = new AbortController()
   const combined = signal ? AbortSignal.any([signal,controller.signal]) : controller.signal
   async function read() {
@@ -201,8 +201,7 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
             if (point) points.push(point)
           }
         }
-        if (actual.length > 1) routes.push({stops:actual,
-          expectedAt:instant(row.expectedAt),expiresAt:row.expiresAt ?? 0})
+        if (actual.length > 1) routes.push({passage:row,stops:actual})
       } catch (error) {
         if (error instanceof Error && /^(HTTP_(401|403|429)|SUSPENDED)$/.test(error.message)) {
           suspended = true
@@ -217,10 +216,9 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
     await Promise.all([read(),read()])
     if (combined.aborted || suspended) throw new Rejected('Suivi GPS indisponible')
     const now = Date.now()
-    const route = routes.filter(r => r.expiresAt > now && r.expectedAt > now)
-      .sort((a,b) => a.expectedAt-b.expectedAt)[0]
     return Object.assign(history.update(points,now), {
-      lineStops: route?.stops ?? stops,
+      lineStops: stops,
+      courseRoutes: routes.filter(r => (r.passage.expiresAt ?? 0)>now && instant(r.passage.expectedAt)>now),
     })
   } catch (error) {
     controller.abort()
