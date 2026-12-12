@@ -2,12 +2,14 @@ import { id, object, Requests, text } from './acquisition'
 import { departures } from './forecasts'
 import { fresh, windowOf } from './motion'
 import type { CatalogRuntime } from '../services/api/catalogRuntime'
-import type { RealtimePassage } from '../domain/types'
+import type { BoardReception, PassageBatch, RealtimePassage } from '../domain/types'
 
 const api = import.meta.env.PROD ? '/api/bus-tracker' : 'https://bus-tracker.fr/api'
 const http = new Requests(api)
 const budget = 60000
 const boardCacheMs = 8000
+const batch = (rows: RealtimePassage[], status: BoardReception['status'], receivedAt: string | null = null): PassageBatch =>
+  Object.assign(rows, { reception: {status,receivedAt} })
 
 // Exact references only: never match a line number, a stop name or a nearby platform.
 export async function httpPassages(
@@ -18,10 +20,10 @@ export async function httpPassages(
   direction: string,
   selectedRoutes: string[],
   signal?: AbortSignal,
-): Promise<RealtimePassage[]> {
+): Promise<PassageBatch> {
   const members = runtime.logicalStopMemberIdsById.get(stopId) ?? [stopId]
   const line = runtime.lineById.get(route)
-  if (!line || !members.length || signal?.aborted) return []
+  if (!line || !members.length || signal?.aborted) return batch([], 'UNAVAILABLE')
   // A logical search result can combine distinct physical stations.
   // Use only known parent references, not the logical group's display ID.
   const legacyParent = stopId.startsWith('stop-group:parent:') ? stopId.slice('stop-group:parent:'.length) : undefined
@@ -29,7 +31,7 @@ export async function httpPassages(
   const network = await http.get('networks/' + networkId + '?withDetails=true', scope, 60000, signal)
   if (!object(network) || network.id !== networkId || !text(network.ref) ||
       network.countryCode !== 'FR' || network.timezone !== 'Europe/Paris' || !Array.isArray(network.lines))
-    return []
+    return batch([], 'INVALID')
   const networkRef = network.ref
   const networkLines: unknown[] = network.lines
   function matchLine(local: string): number | undefined {
@@ -40,12 +42,12 @@ export async function httpPassages(
     return matches.length === 1 && object(row) && id(row.id) ? row.id : undefined
   }
   const lineId = matchLine(route)
-  if (!lineId) return []
+  if (!lineId) return batch([], 'UNAVAILABLE')
   const ids = [...new Set([...selectedRoutes, route].map(matchLine).filter((x): x is number => x !== undefined))].sort((a,b) => a-b)
-  if (ids.length > 50) return []
+  if (ids.length > 50) return batch([], 'UNAVAILABLE')
   const relevant = members.filter(point => line.patterns.some(p =>
     p.directionId === direction && p.stopIds.includes(point)))
-  if (!relevant.length) return []
+  if (!relevant.length) return batch([], 'UNAVAILABLE')
   const query = new URLSearchParams({ direction: 'departures' })
   for (const n of ids) query.append('lineId', String(n))
   // Known stations use one board. Inferred groups query only the physical
@@ -61,26 +63,35 @@ export async function httpPassages(
   }
   const targets = [...targetMap.values()]
   const rows: RealtimePassage[] = []
+  let receivedAt: string | null = null, good = 0, failed = 0, invalid = 0
+  const finish = (): PassageBatch => batch(rows.sort((a,b) => Date.parse(a.expectedAt) - Date.parse(b.expectedAt)),
+    good ? (failed || invalid ? 'PARTIAL' : 'OK') : invalid ? 'INVALID' : failed ? 'ERROR' : 'UNAVAILABLE', receivedAt)
   for (const {ref, points, area} of targets) {
-    if (signal?.aborted) return []
+    if (signal?.aborted) return batch([], 'UNAVAILABLE')
     const endpoint = 'stops/' + encodeURIComponent(ref)
-    let data: unknown, alerts: unknown
-    try {
-      [data, alerts] = await Promise.all([
-        http.get(endpoint + '/departures?' + query.toString(), scope, boardCacheMs, signal),
-        http.get(endpoint + '/alerts', scope, boardCacheMs, signal),
-      ])
-    } catch (error) {
-      if (error instanceof Error && /^(HTTP_(401|403|429)|SUSPENDED)$/.test(error.message)) return []
+    const [boardResult, alertResult] = await Promise.allSettled([
+      http.get(endpoint + '/departures?' + query.toString(), scope, boardCacheMs, signal),
+      http.get(endpoint + '/alerts', scope, boardCacheMs, signal),
+    ])
+    if (signal?.aborted) return batch([], 'UNAVAILABLE')
+    if (boardResult.status === 'rejected') {
+      failed++
+      if (boardResult.reason instanceof Error && /^(HTTP_(401|403|429)|SUSPENDED)$/.test(boardResult.reason.message)) break
       continue
     }
+    const data = boardResult.value
+    const receipt = http.receivedAt(data)
+    if (receipt && (!receivedAt || receipt > receivedAt)) receivedAt = receipt
+    if (alertResult.status === 'rejected') { failed++; continue }
+    const alerts = alertResult.value
     const now = Date.now()
     if (signal?.aborted || !object(data) || !object(data.stop) ||
         data.stop.networkId !== networkId || !Array.isArray(data.stop.stopPoints) ||
         !Array.isArray(data.departures) || !fresh(windowOf(data.at), now, budget) ||
         !object(alerts) || !Array.isArray(alerts.items) || alerts.items.length ||
-        !fresh(windowOf(alerts.at), now, budget)) continue
-    if (area ? data.stop.ref !== ref : data.stopPointRef !== ref) continue
+        !fresh(windowOf(alerts.at), now, budget)) { invalid++; continue }
+    if (area ? data.stop.ref !== ref : data.stopPointRef !== ref) { invalid++; continue }
+    good++
     const station = data.stop
     for (const point of points) {
     const pointRef = networkRef + ':StopPoint:' + point
@@ -106,5 +117,5 @@ export async function httpPassages(
     }
   }
   }
-  return rows.sort((a,b) => Date.parse(a.expectedAt) - Date.parse(b.expectedAt))
+  return finish()
 }

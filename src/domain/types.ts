@@ -63,6 +63,13 @@ export type VehiclePosition = {
   status?: VehicleStatus;
 };
 
+export type BoardReception = {
+  status: "OK" | "PARTIAL" | "ERROR" | "INVALID" | "UNAVAILABLE";
+  receivedAt: string | null;
+};
+
+export type PassageBatch = RealtimePassage[] & { reception?: BoardReception };
+
 export type RealtimePassageStatus = "DUE" | "APPROACHING" | "SCHEDULED";
 
 export type RealtimePassage = {

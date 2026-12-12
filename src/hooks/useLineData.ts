@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { usePolling } from './usePolling'
-import type { LineStop, RealtimePassage, VehiclePosition, WatchSelection } from '../domain/types'
+import type { BoardReception, LineStop, RealtimePassage, VehiclePosition, WatchSelection } from '../domain/types'
 import type { Coverage } from '../engine/schedule'
 
 type Item = WatchSelection['lines'][number]
@@ -9,6 +9,7 @@ export type LoadedLine = Item & {
   lineStops: LineStop[]
   vehicles: VehiclePosition[]
   updatedAt: string | null
+  reception?: BoardReception
   passages: RealtimePassage[]
   error: string | null
 }
@@ -84,7 +85,7 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
         throw new Error('Arrêt ou direction à revalider')
       result.lineStops = await adapter.getLineStops(line.id, direction.id, stop)
       if (signal.aborted) return
-      result.passages = await adapter.getRealtimePassages(stop, [
+      const passages = await adapter.getRealtimePassages(stop, [
         {
           lineId: line.id,
           directionId: direction.id,
@@ -93,6 +94,15 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
         },
       ], signal, selection.lines.map(i => i.line.id))
       if (signal.aborted) return
+      result.passages = passages
+      if (passages.reception) {
+        result.reception = {...passages.reception, receivedAt:passages.reception.receivedAt ?? last.current?.reception?.receivedAt ?? null}
+        result.updatedAt = result.reception.receivedAt
+        if (result.reception.status === 'ERROR') result.error = 'Erreur de réception Bus Tracker'
+        else if (result.reception.status === 'PARTIAL') result.error = 'Réception partielle Bus Tracker'
+        else if (result.reception.status === 'INVALID') result.error = 'Données reçues non exploitables'
+        else if (result.reception.status === 'UNAVAILABLE') result.error = 'Tableau Bus Tracker non disponible pour cet arrêt'
+      }
       if (!clockStable()) throw new Error('Horloge à vérifier')
       if (!subscription.current && adapter.watchBoard) {
         const scope = new AbortController()
@@ -126,15 +136,15 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
           }), {coverage})
         }
         result.vehicles = vehicles
-        if (result.vehicles.length) result.updatedAt = new Date().toISOString()
-        else if (!result.passages.some(p => p.sourceType === 'BOARD')) result.error = 'Aucune donnée temps réel disponible'
+        if (!result.reception && result.vehicles.length) result.updatedAt = new Date().toISOString()
+        else if (!result.reception && !result.passages.some(p => p.sourceType === 'BOARD')) result.error = 'Aucune donnée temps réel disponible'
       } catch (error) {
-        result.error = reason(error)
+        result.error = [result.error, reason(error)].filter(Boolean).join(' · ')
       }
       if (signal.aborted) return
       const latestBoard = result.passages.filter(p => p.sourceType === 'BOARD' && p.publishedAt && (p.expiresAt ?? 0) > Date.now())
         .map(p => p.publishedAt!).sort().at(-1)
-      if (!result.updatedAt && latestBoard) result.updatedAt = latestBoard
+      if (!result.reception && !result.updatedAt && latestBoard) result.updatedAt = latestBoard
       const coverage = (result.passages as { coverage?: Coverage }).coverage
       if (coverage === 'EXPIRED')
         result.error = [result.error, 'Calendrier expiré'].filter(Boolean).join(' · ')
@@ -181,5 +191,9 @@ export function useLineData(selection: WatchSelection) {
   }, [deadline, nowMs])
   const error =
     lines.flatMap((row) => (row.error ? [row.line.shortName + ' · ' + row.error] : [])).join(' / ') || null
-  return { publish, nowMs, state: { lines, passages, error, loading: !lines.length } }
+  const liveNotice = lines.filter(row => row.reception?.status === 'OK' &&
+    !row.passages.some(p=>(p.sourceType==='BOARD'||p.sourceType==='REALTIME') && Date.parse(p.expectedAt)>nowMs && (p.expiresAt??0)>nowMs) &&
+    !row.vehicles.some(v=>(v.expiresAt??0)>nowMs && nowMs-Date.parse(v.timestamp)<60000))
+    .map(row=>row.line.shortName+' · Temps réel non disponible').join(' / ') || null
+  return { publish, nowMs, state: { lines, passages, error, liveNotice, loading: !lines.length } }
 }

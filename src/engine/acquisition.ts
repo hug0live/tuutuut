@@ -110,6 +110,10 @@ export function normalize(
 type Entry = { controller: AbortController; users: number; expires: number; promise: Promise<unknown> }
 export class Requests {
   private entries = new Map<string, Entry>()
+  private receipts = new WeakMap<object, string>()
+  receivedAt(value: unknown): string | null {
+    return value !== null && typeof value === "object" ? this.receipts.get(value) ?? null : null
+  }
   private blocked = new Map<string, number>()
   constructor(private prefix: string) {}
   clear() {
@@ -182,7 +186,9 @@ export class Requests {
       )
         throw new Rejected('HTML')
       try {
-        return (await response.json()) as unknown
+        const value: unknown = await response.json()
+        if (value !== null && typeof value === "object") this.receipts.set(value,new Date().toISOString())
+        return value
       } catch {
         throw new Rejected('JSON')
       }

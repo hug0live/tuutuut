@@ -176,8 +176,17 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
   const itineraryLabel = nextByLine.length===1 && nextByLine[0]?.approachSource
     ? (nextByLine[0].approachSource==='BT' ? 'Itinéraire de la course annoncée' : 'Itinéraire du prochain départ · GTFS') : null;
   const terminalCanonicalKey = displayedCanonicalStops.at(-1)?.stopId ?? null;
-  const receipt = state.lines.filter(row=>row.updatedAt)
-    .map(row=>row.line.shortName+" · "+formatTime(row.updatedAt)).join(" / ") || (state.loading ? "En attente" : "indisponible");
+  const receipt = state.lines.map(row=>{
+    const r = row.reception;
+    const time = r?.receivedAt ?? row.updatedAt;
+    const prefix = row.line.shortName+" · ";
+    if (!r) return prefix+(time ? formatTime(time) : "indisponible");
+    if (r.status==="OK") return prefix+formatTime(time);
+    const status = r.status==="ERROR" ? "erreur de connexion" : r.status==="PARTIAL" ? "partielle"
+      : r.status==="INVALID" ? "données non exploitables" : "tableau indisponible";
+    return prefix+status+(time ? " · dernière réception "+formatTime(time) : "");
+  }).join(" / ") || (state.loading ? "En attente" : "indisponible");
+  const notices = [state.error,state.liveNotice].filter(Boolean).join(" / ");
   const projection = useMemo(() => projectLineStops(displayedCanonicalStops), [displayedCanonicalStops]);
 
   const lineBadges = useMemo(
@@ -341,8 +350,8 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           </div>
         </header>
 
-        {state.error ? (
-          <div className="inline-warning">{state.error}</div>
+        {notices ? (
+          <div className="inline-warning">{notices}</div>
         ) : null}
 
         {itineraryLabel && !departureTerminus && displayedCanonicalStops.length>1 ? <p className="update-caption">{itineraryLabel}</p> : null}
@@ -425,8 +434,8 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           <p className="update-caption">Réception {receipt}{groupLabel}</p>
         </div>
 
-        {state.error ? (
-          <div className="inline-warning">{state.error}</div>
+        {notices ? (
+          <div className="inline-warning">{notices}</div>
         ) : null}
 
         <div className="mobile-arrivals-card__grid">

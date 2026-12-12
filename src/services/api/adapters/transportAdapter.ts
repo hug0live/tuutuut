@@ -1,5 +1,5 @@
 import type { TransportAdapter } from '../tclClient'
-import type { AdapterSourceInfo } from '../../../domain/types'
+import type { AdapterSourceInfo, BoardReception, PassageBatch } from '../../../domain/types'
 import { createCatalogApi, normalizeCatalogText } from '../catalogRuntime'
 import { QualifiedProvider } from '../../../engine/provider'
 import { networkAccess, type Access } from '../../../engine/access'
@@ -133,7 +133,7 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
       if (!runtime) return withCoverage([], 'UNAVAILABLE')
       const now = Date.now()
       const planned = schedule(runtime, stopId, requests, now)
-      const rows = await Promise.all(requests.map(async (req) => {
+      const rows = await Promise.all(requests.map(async (req): Promise<PassageBatch> => {
         if (!req.directionId || req.mode === 'arrivals') return []
         try {
           if (httpBoards) {
@@ -144,18 +144,20 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
           return busTrackerProvider.getPassages(req.lineId, stopId, now, board, req.directionId)
         } catch {
           // A failed board must not clear other platforms or the independent GTFS.
-          return []
+          return httpBoards ? Object.assign([], {reception: {status:'ERROR' as const, receivedAt:null}}) : []
         }
       }))
-      if (signal?.aborted || !rows.some((x) => x.length)) return planned
-      return withCoverage(
-        rows
-          .flat()
-          .sort((a, b) => Date.parse(a.expectedAt) - Date.parse(b.expectedAt))
-          .slice(0, 16)
-          .concat(planned),
+      if (signal?.aborted) return planned
+      const receptions = rows.flatMap(r=>r.reception ? [r.reception] : [])
+      const reception: BoardReception | undefined = receptions.length ? {
+        status: receptions.every(r=>r.status===receptions[0]!.status) ? receptions[0]!.status : 'PARTIAL',
+        receivedAt: receptions.flatMap(r=>r.receivedAt ? [r.receivedAt] : []).sort().at(-1) ?? null,
+      } : undefined
+      const passages: PassageBatch = rows.some(x=>x.length) ? withCoverage(
+        rows.flat().sort((a,b)=>Date.parse(a.expectedAt)-Date.parse(b.expectedAt)).slice(0,16).concat(planned),
         'AVAILABLE',
-      )
+      ) : planned
+      return reception ? Object.assign(passages,{reception}) : passages
     },
   }
 }
