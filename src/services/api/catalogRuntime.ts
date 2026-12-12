@@ -61,6 +61,7 @@ export type TheoreticalTimetables = {
 };
 
 export type CatalogRuntime = {
+  archiveSha256?: string;
   stops: Stop[];
   lines: CatalogLine[];
   stopById: Map<string, Stop>;
@@ -171,7 +172,7 @@ export function truncatePatternAtAnchor(pattern: CatalogPattern, anchorStopIds: 
   return {...pattern,id:pattern.id+'::cut:'+index,stopIds:pattern.stopIds.slice(0,index+1)}
 }
 
-export function createCatalogApi(catalogUrl: string, sourceLabel: string) {
+export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInvalidate?: () => void) {
   let catalogPromise: Promise<CatalogRuntime> | null = null;
 
   let generation=0
@@ -179,6 +180,7 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string) {
   function invalidate(){
     generation++
     catalogPromise=null
+    onInvalidate?.()
   }
   async function loadCatalog(): Promise<CatalogRuntime> {
     if(catalogPromise && (Date.now()<loadedAt || Date.now()-loadedAt>=86400000)) invalidate()
@@ -285,6 +287,7 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string) {
 
         return {
           stops,
+          ...(text(source?.archiveSha256) ? {archiveSha256:source.archiveSha256} : {}),
           lines: catalog.lines,
           stopById: new Map(physicalStops.map((stop) => [stop.id, stop])),
           lineById: new Map(catalog.lines.map((line) => [line.id, line])),

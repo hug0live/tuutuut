@@ -74,6 +74,7 @@ export type RealtimePassage = {
   expectedAt: string;
   minutesAway: number;
   status: RealtimePassageStatus;
+  destination?: string;
   publishedAt?: string;
   sourceType?: "REALTIME" | "THEORETICAL" | "BOARD";
 };

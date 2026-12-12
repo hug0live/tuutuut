@@ -17,6 +17,7 @@ export type RealtimePassageRequest = {
 };
 
 export interface TransportAdapter {
+  watchBoard?(route:string,stop:string,direction:string,notify:(rows:RealtimePassage[])=>void,signal:AbortSignal):Promise<void>;
   invalidate():void;
   readonly source: AdapterSourceInfo;
   searchStops(query: string): Promise<Stop[]>;

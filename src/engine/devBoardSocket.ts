@@ -7,11 +7,9 @@ import type { Binding } from './bindings'
 // Local contract for an authorized decoder, not a description of a third-party wire format.
 // A decoder must not invent continuity by numbering messages in order of receipt.
 type Transport = {
-  citationArea?: string
   open: () => WebSocket
   subscribe: (socket: WebSocket) => void
-  decode: (raw: unknown) => unknown
-}
+} & ({ citationArea: string } | { decode: (raw: unknown) => unknown })
 type Platform = Omit<Board, 'data' | 'revision'>
 
 export class DevelopmentBoardSocket {
@@ -95,11 +93,9 @@ export class DevelopmentBoardSocket {
     socket.onmessage = ({ data }) => {
       if (this.socket !== socket) return
       try {
-        const f = this.transport.citationArea
-          ? readBoard(data, platform.ref, this.transport.citationArea, link.networkId)
-          : this.transport.decode(data)
         const now = this.clock()
-        if (this.transport.citationArea) {
+        if ('citationArea' in this.transport) {
+          const f = readBoard(data, platform.ref, this.transport.citationArea, link.networkId)
           if (
             !subscribed ||
             !this.validTime(now) ||
@@ -123,6 +119,7 @@ export class DevelopmentBoardSocket {
           this.changed()
           return
         }
+        const f = this.transport.decode(data)
         if (
           !subscribed ||
           !this.validTime(now) ||

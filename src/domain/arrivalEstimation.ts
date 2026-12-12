@@ -11,6 +11,7 @@ export type EstimatedArrival = {
   minutesAway: number;
   expectedAt: string;
   status: RealtimePassageStatus;
+  destination?: string;
   publishedAt?: string;
   sourceType?: "REALTIME" | "THEORETICAL" | "BOARD";
 };

@@ -130,6 +130,7 @@ function toEstimatedArrival(passage: RealtimePassage, nowMs: number): EstimatedA
   const secondsAway = Math.max(0, Math.round((expectedAtMs - nowMs) / 1000));
 
   return {
+    ...(passage.destination ? {destination:passage.destination} : {}),
     ...(passage.publishedAt ? {publishedAt: passage.publishedAt} : {}),
     ...(passage.vehicleId ? {vehicleId: passage.vehicleId} : {}),
     lineId: passage.lineId,

@@ -76,7 +76,7 @@ export function formatArrivalCaption(
   }
 
   if (arrival.sourceType === "BOARD" && arrival.publishedAt) {
-    return `Départ selon le tableau de ${formatExpectedTime(arrival.publishedAt)}`;
+    return `Départ selon le tableau de ${formatExpectedTime(arrival.publishedAt)}${arrival.destination ? " · " + arrival.destination : ""}`;
   }
 
   return `Prévu à ${formatExpectedTime(arrival.expectedAt)}`;

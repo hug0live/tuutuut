@@ -117,6 +117,7 @@ export class QualifiedProvider {
         status: 'SCHEDULED',
         sourceType: 'BOARD',
         publishedAt: x.at,
+        destination: board.destination,
         directionId: direction,
         minutesAway: Math.round((Date.parse(x.time) - now) / 60000),
       }))

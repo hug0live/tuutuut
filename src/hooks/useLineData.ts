@@ -27,6 +27,19 @@ function reason(error: unknown) {
 // gérés en dessous de l'abonnement, par Requests.
 export function LineSubscription({ selection, item, publish }: Subscriber) {
   const { transportAdapter: adapter } = useAppStore()
+  const subscription = useRef<AbortController | null>(null)
+  const board = useRef<RealtimePassage[]>([])
+  const last = useRef<LoadedLine | null>(null)
+  function resetBoard() {
+    subscription.current?.abort()
+    subscription.current = null
+    board.current = []
+    last.current = null
+  }
+  function commit(row: LoadedLine) {
+    last.current = row
+    publish({ ...row, passages: [...board.current, ...row.passages] })
+  }
   const pending = useRef<AbortController | null>(null)
   const origin = useRef(Date.now() - performance.now())
   const { line, direction } = item
@@ -37,6 +50,7 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
   useEffect(() => {
     function suspend() {
       if (navigator.onLine && document.visibilityState !== 'hidden') return
+      resetBoard()
       pending.current?.abort()
       publish(empty('Actualisation suspendue'))
     }
@@ -44,6 +58,7 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
     document.addEventListener('visibilitychange', suspend)
     suspend()
     return () => {
+      resetBoard()
       pending.current?.abort()
       window.removeEventListener('offline', suspend)
       document.removeEventListener('visibilitychange', suspend)
@@ -75,7 +90,27 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
         },
       ])
       if (signal.aborted) return
-      if (result.passages.length && clockStable()) publish({ ...result })
+      if (!clockStable()) throw new Error('Horloge à vérifier')
+      if (!subscription.current && adapter.watchBoard) {
+        const scope = new AbortController()
+        subscription.current = scope
+        void adapter
+          .watchBoard(
+            line.id,
+            stop,
+            direction.id,
+            (rows) => {
+              if (scope.signal.aborted) return
+              board.current = clockStable() ? rows : []
+              if (last.current) commit(last.current)
+            },
+            scope.signal,
+          )
+          .catch(() => {
+            if (!scope.signal.aborted) resetBoard()
+          })
+      }
+      if (result.passages.length) commit({ ...result })
       try {
         result.vehicles = await adapter.getRealtimeVehicles(line.id, direction.id, stop, signal)
         if (adapter.source.realtime) result.updatedAt = new Date().toISOString()
@@ -91,10 +126,13 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
         result.error = [result.error, 'Calendrier à venir'].filter(Boolean).join(' · ')
       if (!clockStable()) throw new Error('Horloge à vérifier')
     } catch (error) {
-      if (!signal.aborted) publish(empty(reason(error)))
+      if (!signal.aborted) {
+        resetBoard()
+        publish(empty(reason(error)))
+      }
       return
     }
-    if (!signal.aborted) publish(result)
+    if (!signal.aborted) commit(result)
   }, 10000)
   return null
 }

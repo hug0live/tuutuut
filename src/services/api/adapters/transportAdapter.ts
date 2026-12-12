@@ -35,11 +35,33 @@ function normalizeIdentifier(value: string): string {
 }
 
 export function createTransportAdapter(config: TransportAdapterConfig): TransportAdapter {
-  const catalog = createCatalogApi(config.catalogUrl, config.catalogLabel)
+  let generation = 0
+  const withdrawals = new Set<() => void>()
+  const catalog = createCatalogApi(config.catalogUrl, config.catalogLabel, () => {
+    generation++
+    for (const withdraw of withdrawals) withdraw()
+    withdrawals.clear()
+  })
   const access = config.access ?? networkAccess
   const busTrackerProvider = new QualifiedProvider(config.networkId, access)
   return {
     source: { ...config.source, realtime: !!access },
+    async watchBoard(route, stop, direction, notify, signal) {
+      if (!import.meta.env.DEV || !import.meta.env.VITE_BT_DEV_BOARDS || access || signal.aborted) return
+      const token = generation
+      const { subscribeBoard } = await import('../../../engine/devBoards')
+      const runtime = await catalog.loadCatalog()
+      if (signal.aborted || token !== generation) return
+      const stopWatching = subscribeBoard(runtime, config.networkId, route, stop, direction, notify)
+      if (!stopWatching) return
+      const withdraw = () => {
+        stopWatching()
+        if (!signal.aborted) notify([])
+        withdrawals.delete(withdraw)
+      }
+      withdrawals.add(withdraw)
+      signal.addEventListener('abort', withdraw, { once: true })
+    },
     invalidate() {
       catalog.invalidate()
       busTrackerProvider.reset()
