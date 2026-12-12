@@ -23,7 +23,7 @@ export function buildDateFromSeconds(base: Date, seconds: number) {
   const anchor = noon(dateKey(base.getTime()))
   return new Date(anchor - Number(hour.format(anchor)) * 3600000 + seconds * 1000)
 }
-function active(t: TheoreticalTimetables, index: number, key: string) {
+export function active(t: TheoreticalTimetables, index: number, key: string) {
   const s = t.services[index],
     ex = t.exceptions[key]
   if (!s || ex?.remove.includes(index)) return false
@@ -33,7 +33,7 @@ function active(t: TheoreticalTimetables, index: number, key: string) {
 type EventRow = NonNullable<TheoreticalTimetables['events']>[string][number]
 // Catalogs are immutable snapshots. Validate all stops once per loaded revision.
 const checked = new WeakMap<TheoreticalTimetables, Set<string>>()
-function invalidTrips(t: TheoreticalTimetables) {
+export function invalidTrips(t: TheoreticalTimetables) {
   const cached = checked.get(t)
   if (cached) return cached
   const invalid = new Set<string>()

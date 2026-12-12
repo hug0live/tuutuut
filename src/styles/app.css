@@ -718,7 +718,6 @@ button {
 }
 
 .vehicle-marker {
-  transition: transform 8.6s cubic-bezier(0.22, 1, 0.36, 1);
   transform-box: fill-box;
   transform-origin: center;
 }

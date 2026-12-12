@@ -1,0 +1,139 @@
+{
+  "row": {
+    "id": 9380,
+    "networkId": 4,
+    "operatorId": 67,
+    "ref": "TBM::Vehicle:1316",
+    "type": "TRAMWAY",
+    "number": "1316",
+    "designation": "Alstom Citadis 402",
+    "tcId": 36610,
+    "airConditioning": null,
+    "usbPorts": null,
+    "lastSeenAt": "2026-12-12T21:05:24Z",
+    "archivedAt": null,
+    "archivedFor": null,
+    "activity": {
+      "status": "online",
+      "since": "2026-12-12T10:20:54Z",
+      "lineId": 42,
+      "markerId": "TBM::VehicleTracking:ineo-tramx1316",
+      "position": {
+        "latitude": 44.882205963134766,
+        "longitude": -0.5238161683082581
+      }
+    }
+  },
+  "samples": [
+    {
+      "received": 1797109509002,
+      "detail": {
+        "id": "TBM::VehicleTracking:ineo-tramx1316",
+        "countryCode": "FR",
+        "lineId": 42,
+        "direction": "INBOUND",
+        "destination": "LA GARDETTE",
+        "calls": [
+          {
+            "aimedTime": "2026-12-12T21:58:31+01:00",
+            "expectedTime": "2026-12-12T22:05:50+01:00",
+            "stopRef": "TBM:StopPoint:5444",
+            "stopName": "Carriet",
+            "stopOrder": 39,
+            "distanceTraveled": 20043.2890625,
+            "latitude": 44.882198,
+            "longitude": -0.523841,
+            "callStatus": "SCHEDULED",
+            "flags": []
+          },
+          {
+            "aimedTime": "2026-12-12T22:00:23+01:00",
+            "expectedTime": "2026-12-12T22:07:42+01:00",
+            "stopRef": "TBM:StopPoint:7091",
+            "stopName": "La Gardette - Bassens - Carbon-Blanc",
+            "stopOrder": 40,
+            "distanceTraveled": 20892.75,
+            "latitude": 44.887668,
+            "longitude": -0.517313,
+            "callStatus": "SCHEDULED",
+            "flags": []
+          }
+        ],
+        "position": {
+          "latitude": 44.88018035888672,
+          "longitude": -0.525222659111023,
+          "bearing": 298,
+          "atStop": false,
+          "type": "GPS",
+          "recordedAt": "2026-12-12T22:04:44+01:00"
+        },
+        "pathRef": "TBM:RoutePath:bordeaux:278",
+        "networkId": 4,
+        "journeyRef": "TBM:ServiceJourney:t_268435671_12",
+        "vehicle": {
+          "id": 9380,
+          "number": "1316",
+          "type": "TRAMWAY",
+          "designation": "Alstom Citadis 402"
+        },
+        "serviceDate": "2026-12-12",
+        "updatedAt": "2026-12-12T21:04:44Z"
+      }
+    },
+    {
+      "received": 1797109531574,
+      "detail": {
+        "id": "TBM::VehicleTracking:ineo-tramx1316",
+        "countryCode": "FR",
+        "lineId": 42,
+        "direction": "INBOUND",
+        "destination": "LA GARDETTE",
+        "calls": [
+          {
+            "aimedTime": "2026-12-12T21:58:31+01:00",
+            "expectedTime": "2026-12-12T22:05:50+01:00",
+            "stopRef": "TBM:StopPoint:5444",
+            "stopName": "Carriet",
+            "stopOrder": 39,
+            "distanceTraveled": 20043.2890625,
+            "latitude": 44.882198,
+            "longitude": -0.523841,
+            "callStatus": "SCHEDULED",
+            "flags": []
+          },
+          {
+            "aimedTime": "2026-12-12T22:00:23+01:00",
+            "expectedTime": "2026-12-12T22:07:42+01:00",
+            "stopRef": "TBM:StopPoint:7091",
+            "stopName": "La Gardette - Bassens - Carbon-Blanc",
+            "stopOrder": 40,
+            "distanceTraveled": 20892.75,
+            "latitude": 44.887668,
+            "longitude": -0.517313,
+            "callStatus": "SCHEDULED",
+            "flags": []
+          }
+        ],
+        "position": {
+          "latitude": 44.881614685058594,
+          "longitude": -0.5251480340957642,
+          "bearing": 56,
+          "atStop": false,
+          "type": "GPS",
+          "recordedAt": "2026-12-12T22:05:24+01:00"
+        },
+        "pathRef": "TBM:RoutePath:bordeaux:278",
+        "networkId": 4,
+        "journeyRef": "TBM:ServiceJourney:t_268435671_12",
+        "vehicle": {
+          "id": 9380,
+          "number": "1316",
+          "type": "TRAMWAY",
+          "designation": "Alstom Citadis 402"
+        },
+        "serviceDate": "2026-12-12",
+        "updatedAt": "2026-12-12T21:05:24Z"
+      }
+    }
+  ]
+}

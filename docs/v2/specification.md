@@ -196,6 +196,8 @@ Conserver séparément temps source déclaré, intervalle de mesure démontré, 
 
 Accepter uniquement si âge minimal ≥ 0 et âge maximal strictement inférieur au budget H approuvé pour l’usage. À égalité, retirer. Si H, l’origine mesurée ou l’incertitude restent inconnus, **capacité désactivée**. Les lots actuels ne satisfont aucune des deux voies à un niveau démontré.
 
+**Ajustement R5 validé le 12 décembre 2026 pour le développement.** Pour une position déclarée par Bus Tracker, accepter deux observations GPS du même épisode, chacune âgée de moins de 60 s au moment de la qualification, avec deux dates recordedAt strictement ordonnées et des positions cohérentes. Une rediffusion ne compte pas et ne renouvelle aucune échéance. Afficher l’âge depuis recordedAt sans interpolation ni extrapolation. Il s’agit du temps écoulé depuis l’heure déclarée par BT, sans certification de l’horloge physique. Les autres contrôles restent obligatoires, notamment la possibilité d’un franchissement antérieur à l’expiration. Voir le [pilote Bordeaux A](gps-dev.md).
+
 ### R6 · Cible potentiellement dépassée
 
 Même un point frais peut être trop ancien pour une cible proche. Sur chaque variante, calculer la distance curviligne minimale restante D après prise en compte des incertitudes spatiales. Si D ≤ vitesse maximale justifiée × âge maximal, l’arrêt pourrait être franchi. Suspendre l’annonce « à venir » sauf preuve BT plus récente et explicite. À quai, exiger un événement qualifié distinct. Ne jamais avancer le marqueur par extrapolation.

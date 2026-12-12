@@ -1,0 +1,100 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { build } from 'esbuild'
+
+const bundle = await build({
+  entryPoints: ['src/engine/devGps.ts'],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  define: { 'import.meta.env.DEV': 'true' },
+})
+const { approach, observation, DeclaredGps } = await import(
+  'data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64')
+)
+const {
+  row,
+  samples: [a, b],
+} = JSON.parse(readFileSync('tests/v2/fixtures/tbm-gps-r5.json'))
+const catalog = JSON.parse(readFileSync('src/tbmBusCatalog.json'))
+const t = catalog.theoreticalTimetables
+for (const [k, rows] of Object.entries(t.events)) {
+  if (!k.startsWith('59|')) delete t.events[k]
+  else for (const e of rows) e[1] = t.tripIds[e[1]]
+}
+const runtime = {
+  theoreticalTimetables: t,
+  archiveSha256: catalog.source.archiveSha256,
+  stopById: new Map(catalog.stops.map((s) => [s.id, s])),
+  lineById: new Map(catalog.lines.map((l) => [l.id, l])),
+  logicalStopMemberIdsById: new Map(),
+}
+const link = {
+  route: '59',
+  lineId: 42,
+  networkId: 4,
+  revision: runtime.archiveSha256,
+  mode: 'TRAMWAY',
+  until: Date.parse('2026-12-12T23:00Z'),
+}
+const candidate = { ...row, marker: row.activity.markerId, vehicleId: String(row.id), lineId: 42 }
+const stops = approach(runtime, '59', '1', '7091')
+const read = (sample, now = sample.received) =>
+  observation(runtime, link, '1', stops, candidate, sample.detail, now)
+
+test('Bordeaux A · deux observations réelles distinctes, sans interpolation temporelle', () => {
+  const history = new DeclaredGps()
+  assert.deepEqual(history.update([read(a)], a.received), [])
+  assert.deepEqual(history.update([read(a)], a.received + 10000), [])
+  const [v] = history.update([read(b)], b.received)
+  assert.equal(v.vehicleId, '9380')
+  assert.equal(Date.parse(v.timestamp), Date.parse(b.detail.position.recordedAt))
+  assert.ok(v.expiresAt <= Date.parse(v.timestamp) + 60000)
+  assert.deepEqual(history.update([read(b)], b.received + 1000), [v])
+  assert.deepEqual(history.update([read(b)], v.expiresAt), [])
+})
+test('R5 · futur, limite à 60 s et non-renouvellement', () => {
+  const at = Date.parse(a.detail.position.recordedAt)
+  assert.equal(read(a, at - 1), undefined)
+  assert.equal(read(a, at + 60000), undefined)
+  const h = new DeclaredGps()
+  h.update([read(a)], a.received)
+  assert.deepEqual(h.update([read(b)], at + 60000), [])
+})
+test('Rupture, saut, recul ou inversion temporelle imposent une nouvelle paire', () => {
+  for (const patch of [
+    { episode: 'autre' },
+    { s: 0 },
+    { s: 99999 },
+    { lat: 0 },
+    { window: read(a).window },
+  ]) {
+    const h = new DeclaredGps()
+    h.update([read(a)], a.received)
+    assert.deepEqual(h.update([{ ...read(b), ...patch }], b.received), [])
+    h.update([], b.received)
+    assert.deepEqual(h.update([read(b)], b.received), [])
+  }
+})
+test('BT · type, identité, course, sens, desserte et géométrie restent bloquants', () => {
+  for (const change of [
+    (d) => (d.position.type = 'COMPUTED'),
+    (d) => (d.position.atStop = true),
+    (d) => d.vehicle.id++,
+    (d) => (d.position.latitude = 45),
+    (d) => (d.journeyRef += 'x'),
+    (d) => (d.pathRef += 'x'),
+    (d) => (d.direction = 'OUTBOUND'),
+    (d) => (d.destination += 'x'),
+    (d) => d.calls.pop(),
+    (d) => (d.calls.at(-1).flags = ['NO_PICKUP']),
+    (d) => d.calls.at(-1).stopOrder++,
+    (d) => (d.calls.at(-1).callStatus = 'CANCELLED'),
+    (d) => (d.calls.at(-1).aimedTime = d.calls[0].aimedTime),
+  ]) {
+    const sample = structuredClone(b)
+    change(sample.detail)
+    assert.equal(read(sample), undefined, String(change))
+  }
+})

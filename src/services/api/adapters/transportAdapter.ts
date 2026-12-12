@@ -43,11 +43,21 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
     withdrawals.clear()
   })
   const access = config.access ?? networkAccess
+  const gps = access?.declaredGps ? access.bindings.find((b) => b.networkId === config.networkId) : undefined
+  function enabled(lineId: string) {
+    return gps && gps.route === lineId && gps.from <= Date.now() && Date.now() < gps.until
+  }
   const busTrackerProvider = new QualifiedProvider(config.networkId, access)
   return {
-    source: { ...config.source, realtime: !!access },
+    source: { ...config.source, realtime: access?.declaredGps ? !!gps : !!access },
     async watchBoard(route, stop, direction, notify, signal) {
-      if (!import.meta.env.DEV || !import.meta.env.VITE_BT_DEV_BOARDS || access || signal.aborted) return
+      if (
+        !import.meta.env.DEV ||
+        !import.meta.env.VITE_BT_DEV_BOARDS ||
+        (access && !access.declaredGps) ||
+        signal.aborted
+      )
+        return
       const token = generation
       const { subscribeBoard } = await import('../../../engine/devBoards')
       const runtime = await catalog.loadCatalog()
@@ -68,10 +78,35 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
     },
     searchStops: catalog.searchCatalogStops,
     getLinesByStop: catalog.getCatalogLinesByStop,
-    getLineStops: catalog.getCatalogLineStops,
-    async getRealtimeVehicles(lineId, directionId, anchorStopId, signal) {
+    async getLineStops(lineId, directionId, anchorStopId) {
+      if (import.meta.env.DEV && enabled(lineId) && directionId && anchorStopId) {
+        const runtime = await catalog.loadCatalog()
+        if (runtime.archiveSha256 === gps?.revision) {
+          const { approach } = await import('../../../engine/devGps')
+          return approach(runtime, lineId, directionId, anchorStopId)
+        }
+      }
+      return catalog.getCatalogLineStops(lineId, directionId, anchorStopId)
+    },
+    async getRealtimeVehicles(lineId, directionId, anchorStopId, signal, scope) {
       const runtime = await catalog.loadCatalog()
       if (!runtime.lineById.has(lineId)) return []
+      if (import.meta.env.DEV && access?.declaredGps) {
+        if (!gps || !enabled(lineId) || !directionId || !anchorStopId || !scope)
+          throw new Error('Suivi direct non disponible')
+        const token = generation
+        const { approach, poll } = await import('../../../engine/devGps')
+        const rows = await poll(
+          runtime,
+          gps,
+          directionId,
+          approach(runtime, lineId, directionId, anchorStopId),
+          scope,
+          signal,
+        )
+        if (generation !== token || signal?.aborted) throw new Error('Contexte périmé')
+        return rows
+      }
       const stops = await catalog.getCatalogLineStops(lineId, directionId, anchorStopId)
       if (anchorStopId && !stops.length) return []
       return busTrackerProvider.getVehicles(lineId, directionId, stops, signal)

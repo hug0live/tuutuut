@@ -74,7 +74,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, new URL(".", import.meta.url).pathname, "");
   const busTrackerProxyPath = normalizeBusTrackerProxyPath(env.VITE_BUS_TRACKER_PROXY_PATH);
   const lastUpdatedAt = resolveLastUpdatedAt(env);
-  const devBoards = Boolean(env.VITE_BT_DEV_BOARDS && env.VITE_BT_BOARD_BUDGET_MS);
+  const devBoards = Boolean(env.VITE_BT_DEV_GPS || (env.VITE_BT_DEV_BOARDS && env.VITE_BT_BOARD_BUDGET_MS));
 
   return {
     base: resolveBasePath(env),

@@ -1,0 +1,306 @@
+import { finite, object, text, Rejected, Requests, type Candidate } from './acquisition'
+import { Feed, type Binding } from './bindings'
+import { permitted } from './forecasts'
+import { fresh, instant, project, windowOf, type XY } from './motion'
+import { active, buildDateFromSeconds, dateKey, invalidTrips } from './schedule'
+import type { CatalogRuntime } from '../services/api/catalogRuntime'
+import type { LineStop, VehiclePosition } from '../domain/types'
+import archive from './tbmGps.json'
+
+type Shape = { points: number[][]; stops: (string | number)[][] }
+const shapes: Record<string, Shape> = archive.shapes
+const trips: Record<string, string> = archive.trips
+const api = 'https://bus-tracker.fr/api'
+const feed = new Feed(api)
+const details = new Requests(api)
+const budget = 60000
+const radius = 15
+const margin = 30
+const maxSpeed = 25
+
+// Only the physical stop sequence common to every possible approach can be drawn.
+export function approach(
+  runtime: CatalogRuntime,
+  route: string,
+  direction: string,
+  anchor: string,
+): LineStop[] {
+  const members = runtime.logicalStopMemberIdsById.get(anchor) ?? [anchor]
+  const paths: string[][] = []
+  for (const p of runtime.lineById.get(route)?.patterns ?? []) {
+    if (p.directionId !== direction) continue
+    const hits = p.stopIds.flatMap((id, i) => (members.includes(id) ? [i] : []))
+    if (hits.length > 1) return []
+    if (hits.length) paths.push(p.stopIds.slice(0, hits[0]! + 1).reverse())
+  }
+  const common: string[] = []
+  for (const id of paths[0] ?? []) {
+    if (!paths.every((path) => path[common.length] === id)) break
+    if (common.includes(id) || !runtime.stopById.has(id)) return []
+    common.push(id)
+  }
+  return common.reverse().map((stopId, i) => ({
+    stopId,
+    stopName: runtime.stopById.get(stopId)!.name,
+    sequence: i + 1,
+    distanceFromStart: i,
+  }))
+}
+
+function locate(shape: Shape, lat: number, lon: number) {
+  const scale = 111320 * Math.cos((lat * Math.PI) / 180)
+  const path = shape.points.map((p): XY => [(p[1]! - lon) * scale, (p[0]! - lat) * 111132])
+  const hits = project(path, 0, 0, radius).map((h) => {
+    const start = shape.points[h.index]![2]!
+    return { distance: h.distance, s: start + h.progress * (shape.points[h.index + 1]![2]! - start) }
+  })
+  // Adjacent segments near a vertex are acceptable only in one short interval.
+  if (!hits.length || hits.at(-1)!.s - hits[0]!.s > margin) return
+  return hits.reduce((a, b) => (a.distance <= b.distance ? a : b)).s
+}
+
+export function observation(
+  runtime: CatalogRuntime,
+  link: Binding,
+  direction: string,
+  stops: LineStop[],
+  row: Candidate,
+  d: unknown,
+  now: number,
+) {
+  const t = runtime.theoreticalTimetables
+  if (
+    !t?.events ||
+    runtime.archiveSha256 !== archive.revision ||
+    link.revision !== archive.revision ||
+    link.networkId !== 4 ||
+    link.lineId !== 42 ||
+    link.route !== '59' ||
+    !object(d) ||
+    d.networkId !== link.networkId ||
+    d.lineId !== link.lineId ||
+    row.networkId !== d.networkId ||
+    row.lineId !== d.lineId ||
+    d.id !== row.marker ||
+    !object(d.vehicle) ||
+    d.vehicle.id !== Number(row.vehicleId) ||
+    d.vehicle.type !== link.mode ||
+    !text(d.serviceDate) ||
+    d.serviceDate.replaceAll('-', '') !== dateKey(now) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(d.serviceDate) ||
+    !text(d.journeyRef) ||
+    !text(d.destination) ||
+    d.direction !== (direction === '0' ? 'OUTBOUND' : direction === '1' ? 'INBOUND' : '') ||
+    !['0', '1'].includes(direction) ||
+    !Array.isArray(d.calls) ||
+    !d.calls.length ||
+    d.cancelled ||
+    d.alertConflict ||
+    d.partial ||
+    d.delta ||
+    !object(d.position)
+  )
+    return
+  const p = d.position
+  const window = windowOf(p.recordedAt)
+  if (
+    p.type !== 'GPS' ||
+    p.atStop !== false ||
+    !window ||
+    !fresh(window, now, budget) ||
+    dateKey(window[0]) !== dateKey(now) ||
+    !finite(p.latitude) ||
+    !finite(p.longitude) ||
+    Math.abs(p.latitude) > 90 ||
+    Math.abs(p.longitude) > 180
+  )
+    return
+
+  // Check the whole remaining visit sequence, dated service and shape independently of the ID.
+  const trip = d.journeyRef.slice('TBM:ServiceJourney:'.length)
+  const shapeId = trips[trip]
+  if (
+    !shapeId ||
+    d.journeyRef !== 'TBM:ServiceJourney:' + trip ||
+    d.pathRef !== 'TBM:RoutePath:bordeaux:' + shapeId ||
+    invalidTrips(t).has(trip)
+  )
+    return
+  const shape = shapes[shapeId]!
+  const target = stops.at(-1)?.stopId
+  const index = shape.stops.findIndex((s) => s[1] === target)
+  const start = index + 1 - stops.length
+  if (
+    stops.length < 2 ||
+    start < 0 ||
+    shape.stops.filter((s) => s[1] === target).length !== 1 ||
+    !stops.every((stop, i) => stop.stopId === shape.stops[start + i]![1]) ||
+    !runtime.lineById
+      .get(link.route)
+      ?.patterns.some(
+        (pattern) =>
+          pattern.directionId === direction &&
+          pattern.headsign === d.destination &&
+          pattern.stopIds.length === shape.stops.length &&
+          pattern.stopIds.every((id, i) => shape.stops[i]![1] === id),
+      )
+  )
+    return
+  const base = new Date(now)
+  let expected = 0
+  for (const [i, call] of d.calls.entries()) {
+    const stop = shape.stops[shape.stops.length - d.calls.length + i]
+    if (
+      !stop ||
+      !object(call) ||
+      call.stopOrder !== stop[0] ||
+      call.stopRef !== 'TBM:StopPoint:' + stop[1] ||
+      !finite(call.distanceTraveled) ||
+      Math.abs(call.distanceTraveled - Number(stop[2])) > 1 ||
+      call.callStatus !== 'SCHEDULED' ||
+      call.cancelled ||
+      call.alertConflict
+    )
+      return
+    const events = t.events[[link.route, direction, stop[1]].join('|')]?.filter(
+      (e) => e[1] === trip && e[2] === stop[0],
+    )
+    if (events?.length !== 1) return
+    const [service, , , dep, arr] = events[0]!
+    const seconds = dep ?? arr
+    if (
+      seconds === null ||
+      !active(t, service, dateKey(now)) ||
+      +buildDateFromSeconds(base, seconds) !== instant(call.aimedTime)
+    )
+      return
+    if (stop[1] === target) {
+      if (dep === null || !Array.isArray(call.flags) || !permitted(call, 'departure')) return
+      expected = instant(call.expectedTime)
+    }
+  }
+  if (!(expected > now)) return
+  const s = locate(shape, p.latitude, p.longitude)
+  if (s === undefined) return
+  const distances = shape.stops.slice(start, index + 1).map((stop) => Number(stop[2]))
+  const next = distances.findIndex((x) => x > s)
+  if (
+    next < 1 ||
+    d.calls[0].stopOrder !== start + next + 1 ||
+    distances[next]! - s <= margin ||
+    s - distances[next - 1]! <= margin
+  )
+    return
+  const crossing = window[0] + ((distances.at(-1)! - s - margin) * 1000) / maxSpeed
+  const expiresAt = Math.min(window[0] + budget, crossing, expected, link.until)
+  if (expiresAt <= now) return
+  const vehicle: VehiclePosition = {
+    vehicleId: row.vehicleId,
+    markerId: row.marker,
+    lineId: link.route,
+    directionId: direction,
+    timestamp: new Date(window[0]).toISOString(),
+    expiresAt,
+    stopIdPrevious: stops[next - 1]!.stopId,
+    stopIdNext: stops[next]!.stopId,
+    progressBetweenStops: (s - distances[next - 1]!) / (distances[next]! - distances[next - 1]!),
+  }
+  const episode = JSON.stringify([row.ref, row.marker, trip, d.serviceDate, shapeId, direction, target])
+  return { vehicle, episode, window, s, lat: p.latitude, lon: p.longitude, trip }
+}
+
+type Point = NonNullable<ReturnType<typeof observation>>
+export class DeclaredGps {
+  private previous = new Map<string, Point>()
+  private accepted = new Set<string>()
+  update(points: Point[], now: number) {
+    const next = new Map<string, Point>()
+    const visible: VehiclePosition[] = []
+    const accepted = new Set<string>()
+    for (const point of points) {
+      const { vehicle, window, episode, lat, lon, s } = point
+      const id = vehicle.vehicleId
+      if (
+        !fresh(window, now, budget) ||
+        now >= vehicle.expiresAt! ||
+        points.some(
+          (q) =>
+            q !== point &&
+            (q.trip === point.trip || q.vehicle.vehicleId === id || q.vehicle.markerId === vehicle.markerId),
+        )
+      )
+        continue
+      const prev = this.previous.get(id)
+      if (prev?.episode === episode && fresh(prev.window, now, budget)) {
+        const elapsed = window[0] - prev.window[1]
+        if (window[0] === prev.window[0] && window[1] === prev.window[1]) {
+          if (prev.lat !== lat || prev.lon !== lon) continue
+          if (this.accepted.has(id)) {
+            vehicle.expiresAt = Math.min(vehicle.expiresAt!, prev.vehicle.expiresAt!)
+            if (vehicle.expiresAt <= now) continue
+            accepted.add(id)
+          }
+        } else {
+          const distance = Math.hypot(
+            (lat - prev.lat) * 111132,
+            (lon - prev.lon) * 111320 * Math.cos((lat * Math.PI) / 180),
+          )
+          if (
+            elapsed <= 0 ||
+            s < prev.s ||
+            Math.max(distance, s - prev.s) > (maxSpeed * elapsed) / 1000 + 2 * radius
+          )
+            continue
+          accepted.add(id)
+        }
+      }
+      next.set(id, point)
+      if (accepted.has(id)) visible.push(vehicle)
+    }
+    this.previous = next
+    this.accepted = accepted
+    return visible
+  }
+}
+
+const sessions = new WeakMap<object, { runtime: CatalogRuntime; history: DeclaredGps }>()
+let suspended = false
+export async function poll(
+  runtime: CatalogRuntime,
+  link: Binding,
+  direction: string,
+  stops: LineStop[],
+  scope: object,
+  signal?: AbortSignal,
+) {
+  if (!import.meta.env.DEV || suspended || runtime.archiveSha256 !== link.revision || stops.length < 2)
+    throw new Rejected('Suivi GPS indisponible')
+  const session = sessions.get(scope)
+  const history = session?.runtime === runtime ? session.history : new DeclaredGps()
+  sessions.set(scope, { runtime, history })
+  const controller = new AbortController()
+  const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
+  try {
+    const { candidates } = await feed.list(link, requestSignal)
+    const points: Point[] = []
+    // Two simultaneous reads at most. A denial stops the queue.
+    const queue = [...candidates]
+    async function read() {
+      while (queue.length && !suspended && !requestSignal.aborted) {
+        const row = queue.shift()!
+        if (!/^TBM::VehicleTracking:[a-zA-Z0-9_-]+$/.test(row.marker)) continue
+        const d = await details.get('vehicle-journeys/' + row.marker, link.revision, 1000, requestSignal)
+        const point = observation(runtime, link, direction, stops, row, d, Date.now())
+        if (point) points.push(point)
+      }
+    }
+    await Promise.all([read(), read()])
+    if (signal?.aborted || suspended || Date.now() >= link.until) throw new Rejected('STALE')
+    return history.update(points, Date.now())
+  } catch (e) {
+    controller.abort()
+    sessions.delete(scope)
+    if (e instanceof Error && /^HTTP_(401|403|429)$/.test(e.message)) suspended = true
+    throw e
+  }
+}

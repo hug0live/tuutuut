@@ -23,6 +23,6 @@ export interface TransportAdapter {
   searchStops(query: string): Promise<Stop[]>;
   getLinesByStop(stopId: string): Promise<Line[]>;
   getLineStops(lineId: string, directionId?: string, anchorStopId?: string): Promise<LineStop[]>;
-  getRealtimeVehicles(lineId: string, directionId?: string, anchorStopId?: string,signal?:AbortSignal): Promise<VehiclePosition[]>;
+  getRealtimeVehicles(lineId: string, directionId?: string, anchorStopId?: string,signal?:AbortSignal,scope?: object): Promise<VehiclePosition[]>;
   getRealtimePassages(stopId: string, requests?: RealtimePassageRequest[]): Promise<RealtimePassage[]>;
 }

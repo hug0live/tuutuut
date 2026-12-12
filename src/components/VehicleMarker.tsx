@@ -4,6 +4,7 @@ type VehicleMarkerProps = {
   vehicle: PositionedVehicle;
   lineColor: string;
   textColor: string;
+  nowMs: number;
   scale?: number;
 };
 
@@ -11,6 +12,7 @@ export function VehicleMarker({
   vehicle,
   lineColor,
   textColor,
+  nowMs,
   scale = 1
 }: VehicleMarkerProps): JSX.Element {
   return (
@@ -20,7 +22,7 @@ export function VehicleMarker({
         transform: `translate(${vehicle.x}px, ${vehicle.y}px)`
       }}
     >
-      <title>{`${vehicle.vehicleId} - ${vehicle.status ?? "UNKNOWN"}`}</title>
+      <title>{`${vehicle.vehicleId} - GPS signalé il y a ${Math.floor((nowMs - Date.parse(vehicle.timestamp))/1000)} s`}</title>
       <g transform={scale === 1 ? undefined : `scale(${scale})`}>
         <circle className="vehicle-marker__ring" r="18" fill="#fbf7ef" stroke={lineColor} strokeWidth="5" />
         <circle className="vehicle-marker__core" r="8.5" fill={lineColor} />

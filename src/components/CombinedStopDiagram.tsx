@@ -224,9 +224,9 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     }));
   }, [displayedCanonicalStops, nowMs, projection, state.lines, terminalCanonicalKey]);
   const vehicleCount = positionedVehicles.reduce((n,v)=>n+(v.groupSize ?? 1),0);
-  const measures = [...new Set(positionedVehicles.map(v=>formatTime(v.timestamp)))];
+  const measures = [...new Set(positionedVehicles.map(v=>Math.floor((nowMs-Date.parse(v.timestamp))/1000)))];
   const groupLabel = (vehicleCount>1 ? " · "+vehicleCount+" véhicules" : "") +
-    (measures.length ? " · Mesure au plus tôt à "+measures.join(" / ") : "");
+    (measures.length ? " · GPS signalé il y a "+measures.join(" s / ")+" s" : "");
   const desktopStopLabelIds = useMemo(
     () => getVisibleStopLabelIds(projection.projectedStops, DESKTOP_STOP_LABEL_MIN_GAP, terminalCanonicalKey),
     [projection.projectedStops, terminalCanonicalKey]
@@ -373,7 +373,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
             {positionedVehicles.map((vehicle) => (
               <VehicleMarker
                 key={vehicle.vehicleId}
-                vehicle={vehicle}
+                vehicle={vehicle} nowMs={nowMs}
                 lineColor={vehicle.lineColor}
                 textColor={vehicle.textColor}
               />
@@ -515,7 +515,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
                 {positionedVehicles.map((vehicle) => (
                   <VehicleMarker
                     key={vehicle.vehicleId}
-                    vehicle={vehicle}
+                    vehicle={vehicle} nowMs={nowMs}
                     lineColor={vehicle.lineColor}
                     textColor={vehicle.textColor}
                     scale={1.65}

@@ -40,6 +40,7 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
     last.current = row
     publish({ ...row, passages: [...board.current, ...row.passages] })
   }
+  const gps = useRef({})
   const pending = useRef<AbortController | null>(null)
   const origin = useRef(Date.now() - performance.now())
   const { line, direction } = item
@@ -51,6 +52,7 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
     function suspend() {
       if (navigator.onLine && document.visibilityState !== 'hidden') return
       resetBoard()
+      gps.current = {}
       pending.current?.abort()
       publish(empty('Actualisation suspendue'))
     }
@@ -59,6 +61,7 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
     suspend()
     return () => {
       resetBoard()
+      gps.current = {}
       pending.current?.abort()
       window.removeEventListener('offline', suspend)
       document.removeEventListener('visibilitychange', suspend)
@@ -110,9 +113,9 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
             if (!scope.signal.aborted) resetBoard()
           })
       }
-      if (result.passages.length) commit({ ...result })
+      if (result.passages.length && !last.current?.vehicles.length) commit({ ...result })
       try {
-        result.vehicles = await adapter.getRealtimeVehicles(line.id, direction.id, stop, signal)
+        result.vehicles = await adapter.getRealtimeVehicles(line.id, direction.id, stop, signal, gps.current)
         if (adapter.source.realtime) result.updatedAt = new Date().toISOString()
         else result.error = 'Suivi direct non disponible'
       } catch (error) {
@@ -127,6 +130,7 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
       if (!clockStable()) throw new Error('Horloge à vérifier')
     } catch (error) {
       if (!signal.aborted) {
+        gps.current = {}
         resetBoard()
         publish(empty(reason(error)))
       }
