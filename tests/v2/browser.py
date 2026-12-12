@@ -274,6 +274,12 @@ def polling():
 def expiry():
     with page(config(certified=True)) as p:
         warm(p)
+        s = advance(p, 23499)
+        check('Q17.3', 'avant franchissement possible', s['markers'], ['98764'])
+        s = advance(p, 1)
+        check('Q17.3', 'échéance avant prochain poll', s['markers'], [])
+    with page(config(certified=True)) as p:
+        warm(p)
         advance(p, 2000)
         p.context.set_offline(True)
         s = snap(p)

@@ -7,7 +7,7 @@ export function open(profile) {
   const city = profile.networkId === 91 ? 'tcl' : profile.networkId === 101 ? 't2c' : 'tbm'
   const l = lab(city),
     api = l.api
-  const route = { ...profile, limits: { ...profile } }
+  const route = { ...profile, reverseDirection: '1', limits: { ...profile } }
   const session = new api.LiveSession(route)
   const registry = new api.Registry(['TRAMWAY'], [profile.lineId])
   const { lineId, networkId, markerId, target } = profile
@@ -48,7 +48,7 @@ export function open(profile) {
       callStatus: value.callStatus ?? c.callStatus,
       cancelled: value.cancelled,
     }))
-    const served = api.serves(calls, value.target, now) && !value.partial && !value.terminus
+    const served = api.serves(calls, value.target, now, value)
     return {
       ...value,
       served,
@@ -64,11 +64,15 @@ export function open(profile) {
   function publish(proof, withBoard = false) {
     diagnostic = session.accept(proof, now)
     if (withBoard)
-      entries(
-        proof.served && !diagnostic.conflict
-          ? [{ ...profile.board, lineId, lineNetworkId: networkId, callStatus: 'SCHEDULED' }]
-          : [],
-        profile.board.at,
+      session.updateLinkedBoard(
+        proof,
+        diagnostic,
+        {
+          at: profile.board.at,
+          stopPointRef: profile.board.stopRef,
+          departures: [{ ...profile.board, lineId, lineNetworkId: networkId, callStatus: 'SCHEDULED' }],
+        },
+        now,
       )
   }
   function ingest(data) {

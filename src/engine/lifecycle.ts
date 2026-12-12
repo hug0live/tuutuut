@@ -92,6 +92,13 @@ export class Details {
   private path: XY[] = []
   private ref: unknown
   private origin: XY | undefined
+  reset() {
+    this.tracks.snapshots.clear()
+    this.episodes.clear()
+    this.path = []
+    this.ref = undefined
+    this.origin = undefined
+  }
   constructor(
     private networkId: number,
     private limits: Limits,
@@ -204,6 +211,7 @@ export class LiveSession {
   readonly measurements = new Map<string, XY>()
   readonly episodes = new Map<number, string>()
   episodeCount = 0
+  private connected = false
   private synchronized = false
   private points = new Map<string, { expires: number; proof: Evidence }>()
   private board: Forecast[] = []
@@ -215,11 +223,16 @@ export class LiveSession {
   }
   connect(revision: string) {
     this.disconnect()
+    this.connected = true
     return this.events.begin(revision)
   }
   disconnect(channel?: string) {
     if (!channel || channel === 'journey') {
+      this.connected = false
       this.synchronized = false
+      this.episodes.clear()
+      this.details.reset()
+      this.view.ended.clear()
       this.points.clear()
       this.tracks.snapshots.clear()
       this.events.cache.clear()
@@ -234,7 +247,18 @@ export class LiveSession {
   }
   revoke(marker: string) {
     this.view.revoke(marker)
+    const proof = this.points.get(marker)?.proof
     this.points.delete(marker)
+    if (proof) {
+      this.tracks.snapshots.delete(proof.networkId + ':' + proof.vehicleId)
+      this.episodes.delete(proof.vehicleId)
+    }
+    for (const store of [this.events.cache, this.events.history])
+      for (const [gen, items] of store)
+        store.set(
+          gen,
+          items.filter((r) => r.markerId !== marker),
+        )
   }
   bounded(measurement: string, received: number, maximum: number) {
     if (!text(measurement) || !finite(maximum) || maximum < 0 || !finite(received)) return null
@@ -266,14 +290,42 @@ export class LiveSession {
     return { ...decision, inherited: previous === key ? 1 : 0 }
   }
   receive(generation: number, revision: string, rows: Evidence[], now: number, full: boolean) {
-    if (!full && !this.synchronized) return
+    if (!this.connected || (!full && !this.synchronized)) return
     if (generation !== this.events.generation || revision !== this.events.revision) return
     if (full) {
       this.points.clear()
       this.synchronized = true
     }
-    const admitted = rows.filter((proof) => this.accept(proof, now).admitted)
+    const uniqueRows = Array.from(new Map(rows.map((r) => [JSON.stringify(r), r])).values())
+    const vehicles = new Set<number>(),
+      markers = new Set<string>()
+    const collisions = new Set<number>(),
+      duplicateMarkers = new Set<string>()
+    for (const row of uniqueRows) {
+      if (vehicles.has(row.vehicleId)) collisions.add(row.vehicleId)
+      if (markers.has(row.markerId)) duplicateMarkers.add(row.markerId)
+      vehicles.add(row.vehicleId)
+      markers.add(row.markerId)
+    }
+    const admitted = uniqueRows.filter((proof) => {
+      if (collisions.has(proof.vehicleId) || duplicateMarkers.has(proof.markerId)) {
+        this.revoke(proof.markerId)
+        this.tracks.snapshots.delete(proof.networkId + ':' + proof.vehicleId)
+        return false
+      }
+      return this.accept(proof, now).admitted
+    })
+    if (full)
+      for (const key of this.tracks.snapshots.keys())
+        if (!vehicles.has(Number(key.split(':')[1]))) this.tracks.snapshots.delete(key)
     this.events.commit(generation, revision, admitted)
+  }
+  updateLinkedBoard(proof: Evidence, decision: ReturnType<typeof assess>, board: Json, now: number) {
+    if (!proof.served || decision.conflict || board.stopPointRef !== proof.target.stopRef) {
+      this.board = []
+      return
+    }
+    this.updateBoard(board, proof.target.stopRef, now)
   }
   updateBoard(board: Json, ref: string, now: number) {
     const at = instant(board.at)
@@ -301,7 +353,8 @@ export function entitlement(call: Json, mode: 'arrival' | 'departure', target: s
   const served = permitted(call, mode) && text(target) && call.stopRef === target
   return { served, atPlatform: served && call.atStop === true }
 }
-export function serves(calls: Json[], target: Evidence['target'], now: number) {
+export function serves(calls: Json[], target: Evidence['target'], now: number, trip?: Json) {
+  if (trip?.partial || trip?.terminus || trip?.cancelled) return false
   const exact = calls.filter((c) => c.stopRef === target.stopRef && c.stopOrder === target.stopOrder)
   const call = exact[0]
   return exact.length === 1 && !!call && permitted(call, 'departure') && instant(call.expectedTime) > now

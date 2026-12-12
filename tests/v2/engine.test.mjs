@@ -71,3 +71,63 @@ test('révocation et reconnexion invalident le cache et le flux précédent', ()
   assert.equal(session.events.cache.size, 0)
   assert.equal(session.current(l.now).points.length, 0)
 })
+
+test('un lot complet contradictoire ne peut pas attribuer un marqueur deux fois', () => {
+  const l = lab(),
+    p = witness('t2c')
+  const session = new l.api.LiveSession({ ...p, limits: p })
+  const gen = session.connect('r')
+  const row = { ...p, served: true, window: [l.now, l.now], confirmedAt: l.now, expires: l.now + 60000 }
+  for (const other of [{ vehicleId: 2, ref: 'V2' }, { markerId: 'M2' }]) {
+    session.receive(gen, 'r', [row, { ...row, ...other }], l.now, true)
+    assert.equal(session.current(l.now).points.length, 0)
+    assert.equal(session.events.cache.get(gen).length, 0)
+  }
+  session.receive(gen, 'r', [row, row], l.now, true)
+  assert.equal(session.current(l.now).points.length, 1)
+  session.disconnect()
+  session.receive(gen, 'r', [row], l.now, true)
+  assert.equal(session.current(l.now).points.length, 0)
+})
+
+test('la liaison porte le sens de la forme et la cible expire avant le budget GPS', () => {
+  const l = lab(),
+    p = witness('t2c')
+  const route = { ...p, direction: 'est', limits: p }
+  const proof = {
+    ...p,
+    direction: 'est',
+    served: true,
+    window: [l.now, l.now],
+    confirmedAt: l.now,
+    expires: l.now + 60000,
+  }
+  const tracks = new l.api.Tracks(p)
+  for (const [i, x] of [100, 160, 220].entries()) {
+    const t = l.now + 10000 * i
+    const d = l.api.assess({ ...proof, position: { ...p.position, x }, window: [t, t] }, route, tracks, t)
+    assert(d.admitted)
+    if (i === 2) {
+      assert.equal(d.geometric, 'est')
+      assert.equal(d.visibleUntil, t + 33500)
+    }
+  }
+  for (const patch of [
+    { certified: 1 },
+    { active: 'false' },
+    { serviceDate: '2026-02-31' },
+    { expires: Infinity },
+  ]) {
+    assert(!l.api.assess({ ...proof, ...patch }, route, new l.api.Tracks(p), l.now).admitted)
+  }
+})
+
+test('aucune capacité utilisateur implicite sur les trois réseaux', async () => {
+  for (const city of cities) {
+    const l = lab(city)
+    l.setLot(0)
+    const provider = new l.api.QualifiedProvider(profiles[city][0])
+    assert.equal((await provider.getVehicles(profiles[city][2], '0', l.request.lineStops)).length, 0)
+    assert.equal(l.requests.length, 0)
+  }
+})

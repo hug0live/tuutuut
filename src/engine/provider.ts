@@ -60,7 +60,7 @@ export class QualifiedProvider {
         live.add(row.networkId + ':' + row.vehicleId)
         const decision = assess(proof, route, tracks, at)
         const s = decision.abscissa
-        if (!decision.admitted || s === null || !proof.window || !decision.expiresAt) continue
+        if (!decision.admitted || s === null || !proof.window || !decision.visibleUntil) continue
         const i = distances.findIndex((d) => d > s)
         if (i < 1) continue
         const a = distances[i - 1]!,
@@ -73,7 +73,7 @@ export class QualifiedProvider {
           stopIdNext: stops[i]!.stopId,
           progressBetweenStops: (s - a) / (b - a),
           timestamp: new Date(proof.window[0]).toISOString(),
-          expiresAt: Math.min(link.until, decision.expiresAt),
+          expiresAt: Math.min(link.until, decision.visibleUntil),
           status: decision.geometric ? 'IN_TRANSIT' : 'UNKNOWN',
         })
       }

@@ -212,7 +212,9 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     }));
   }, [displayedCanonicalStops, nowMs, projection, state.lines, terminalCanonicalKey]);
   const vehicleCount = positionedVehicles.reduce((n,v)=>n+(v.groupSize ?? 1),0);
-  const groupLabel = vehicleCount>1 ? " · "+vehicleCount+" véhicules" : "";
+  const measures = [...new Set(positionedVehicles.map(v=>formatTime(v.timestamp)))];
+  const groupLabel = (vehicleCount>1 ? " · "+vehicleCount+" véhicules" : "") +
+    (measures.length ? " · Mesure au plus tôt à "+measures.join(" / ") : "");
   const desktopStopLabelIds = useMemo(
     () => getVisibleStopLabelIds(projection.projectedStops, DESKTOP_STOP_LABEL_MIN_GAP, terminalCanonicalKey),
     [projection.projectedStops, terminalCanonicalKey]
