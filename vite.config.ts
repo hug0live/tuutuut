@@ -74,6 +74,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, new URL(".", import.meta.url).pathname, "");
   const busTrackerProxyPath = normalizeBusTrackerProxyPath(env.VITE_BUS_TRACKER_PROXY_PATH);
   const lastUpdatedAt = resolveLastUpdatedAt(env);
+  const devBoards = Boolean(env.VITE_BT_DEV_BOARDS && env.VITE_BT_BOARD_BUDGET_MS);
 
   return {
     base: resolveBasePath(env),
@@ -82,8 +83,9 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [react()],
     server: {
-      host: "0.0.0.0",
-      port: 5173,
+      host: devBoards ? "localhost" : "0.0.0.0",
+      port: devBoards ? 3000 : 5173,
+      strictPort: devBoards,
       proxy: {
         [busTrackerProxyPath]: {
           target: "https://bus-tracker.fr",

@@ -77,6 +77,7 @@ export class DevelopmentBoardSocket {
     this.socket = socket
     let sequence: number | undefined
     let subscribed = false
+    let greeted = false
     const withdraw = () => {
       if (this.socket === socket) this.close()
     }
@@ -95,6 +96,12 @@ export class DevelopmentBoardSocket {
       try {
         const now = this.clock()
         if ('citationArea' in this.transport) {
+          // Seul le message initial observé est admis, sans renouveler la fraîcheur.
+          if (!greeted && !this.snapshot && data === '{"type":"hello","version":1}') {
+            if (!subscribed || !this.validTime(now)) return withdraw()
+            greeted = true
+            return
+          }
           const f = readBoard(data, platform.ref, this.transport.citationArea, link.networkId)
           if (
             !subscribed ||

@@ -30,4 +30,8 @@ python3 tests/v2/dev-board-browser.py
 
 Playwright intercepte le WebSocket avant la navigation et rejoue les événements capturés sur une horloge contrôlée. Le test vérifie la souscription, les deux présentations, le retrait à la coupure ou à expiration et le maintien du théorique. Il accepte également en argument un fichier JSON contenant un événement TBM brut pour ce quai avec le jour de test correspondant.
 
-Le 12 décembre, Chromium a reçu sur la carte officielle le tableau de 21 h 31 annonçant 21 h 37 vers HAILLAN-ROSTAND. La tentative directe depuis l'origine locale a reçu HTTP 403 pendant la négociation WebSocket. L'origine précise du refus reste inconnue. Ce tableau a été vérifié dans tuutuut par rejeu local. Le fonctionnement direct depuis l'application reste à valider avec un accès autorisé.
+## Connexion directe en développement
+
+Avec les deux réglages actifs, lancer `npm run dev` sans surcharge et ouvrir `http://localhost:3000`. Cette origine figure dans la [liste publique](https://github.com/kevinbioj/bus-tracker-2/blob/main/apps/server/src/server.ts#L27-L33) contrôlée [avant la négociation WebSocket](https://github.com/kevinbioj/bus-tracker-2/blob/main/apps/server/src/controllers/realtime.ts#L724-L730). Cette compatibilité technique ne vaut pas autorisation de production.
+
+Le 12 décembre 2026, dans le même Chromium, le site officiel et cette origine ont obtenu HTTP 101, contre HTTP 403 pour le client sur `http://127.0.0.1:5183`. Après le message initial `{"type":"hello","version":1}`, le tableau de 21 h 50 a permis d’afficher à Stade Chaban Delmas une prévision à 21 h 56 vers HAILLAN-ROSTAND, distincte du départ théorique de 21 h 54.

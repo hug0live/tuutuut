@@ -28,6 +28,7 @@ with sync_playwright() as pw:
             sockets.append(ws)
             def receive(raw):
                 sent.append(json.loads(raw))
+                ws.send('{"type":"hello","version":1}')
                 ws.send(json.dumps(event))
             ws.on_message(receive)
         ctx.route_web_socket('wss://bus-tracker.fr/api/ws',intercept)
