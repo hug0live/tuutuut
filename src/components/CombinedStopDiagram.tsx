@@ -3,7 +3,7 @@ import { useLineData, LineSubscription, type LoadedLine } from "../hooks/useLine
 import type { EstimatedArrival } from "../domain/arrivalEstimation";
 import { projectLineStops } from "../domain/lineProjection";
 import { isVehicleVisible, positionVehicles } from "../domain/vehiclePositioning";
-import type { LineStop, RealtimePassage, VehiclePosition, WatchSelection } from "../domain/types";
+import type { LineStop, RealtimePassage, WatchSelection } from "../domain/types";
 import { useAppStore } from "../store/useAppStore";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
@@ -190,20 +190,31 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
   const positionedVehicles = useMemo(() => {
     const vehicleStyleById = new Map<string, CombinedVehicleStyle>();
     const displayedStopIds = new Set(displayedCanonicalStops.map((stop) => stop.stopId));
-    const mergedVehicles = state.lines.flatMap((selectionLine) => {
+    // Vérifier les identités réseau avant de préfixer les clés de rendu par ligne.
+    const identities = new Set<string>();
+    const conflicts = new Set<string>();
+    const candidates = state.lines.flatMap((selectionLine) =>
+      selectionLine.vehicles.filter((vehicle) =>
+        vehicle.lineId === selectionLine.line.id &&
+        vehicle.directionId === selectionLine.direction.id &&
+        vehicle.markerId && vehicle.expiresAt !== undefined &&
+        isVehicleVisible(vehicle, displayedStopIds, terminalCanonicalKey, nowMs)
+      ).map((vehicle) => ({ vehicle, selectionLine }))
+    );
+    for (const { vehicle } of candidates) {
+      for (const key of ["vehicle:" + vehicle.vehicleId, "marker:" + vehicle.markerId]) {
+        if (identities.has(key)) conflicts.add(key);
+        identities.add(key);
+      }
+    }
+    const mergedVehicles = candidates.flatMap(({ vehicle, selectionLine }) => {
+      if (conflicts.has("vehicle:" + vehicle.vehicleId) || conflicts.has("marker:" + vehicle.markerId)) return [];
       const lineColor = selectionLine.line.color ?? "#0b7a75";
       const textColor = selectionLine.line.textColor ?? "#ffffff";
 
-      return selectionLine.vehicles.map((vehicle) => {
-        const renderVehicleId = `${selectionLine.line.id}:${vehicle.vehicleId}`;
-        vehicleStyleById.set(renderVehicleId, {
-          lineColor,
-          textColor
-        });
-
-        if (!isVehicleVisible(vehicle, displayedStopIds, terminalCanonicalKey, nowMs)) return null;
-        return { ...vehicle, vehicleId: renderVehicleId };
-      }).filter((vehicle): vehicle is VehiclePosition => vehicle !== null);
+      const renderVehicleId = `${selectionLine.line.id}:${vehicle.vehicleId}`;
+      vehicleStyleById.set(renderVehicleId, { lineColor, textColor });
+      return [{ ...vehicle, vehicleId: renderVehicleId }];
     });
 
     return positionVehicles(mergedVehicles, projection).map((vehicle) => ({

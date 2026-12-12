@@ -67,6 +67,7 @@ export class QualifiedProvider {
           b = distances[i]!
         result.push({
           vehicleId: row.vehicleId,
+          markerId: row.marker,
           lineId,
           directionId: direction,
           stopIdPrevious: stops[i - 1]!.stopId,

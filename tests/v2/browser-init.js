@@ -38,7 +38,7 @@ function install({ city, selections, catalog, network, rows, fault, hold, second
   const at = Date.now()
   const bindings = [
     ['A', 101, 'T2C', 23931, 'T2C:Line:A'],
-    ['Y', 101, 'T2C', 99000, 'test:Line:Y'],
+    ['Y', network.id, city === 'bordeaux' ? 'TBM' : 'T2C', 99000, 'test:Line:Y'],
     ['59', 4, 'TBM', 42, 'TBM:Line:59'],
   ].map(([route, networkId, networkRef, lineId, reference]) => ({
     route,
@@ -55,13 +55,13 @@ function install({ city, selections, catalog, network, rows, fault, hold, second
   const measures = new Map(
     certified
       ? [...rows, ...second].map((r) => [
-          String(r.id),
+          r.activity.lineId + ":" + r.id,
           {
             vehicleId: r.id,
             markerId: r.activity.markerId,
             ref: r.ref,
             lineId: r.activity.lineId,
-            networkId: 101,
+            networkId: r.networkId,
             journeyRef: 'C' + r.id,
             serviceDate: '2026-12-11',
             pathRef: 'S',
@@ -72,7 +72,7 @@ function install({ city, selections, catalog, network, rows, fault, hold, second
             window: [at, at],
             served: true,
             position: { type: 'GPS', x: r.id === 98765 ? 380 : 220, y: 0 },
-            destination: 'La Pardieu Gare',
+            destination: city === 'bordeaux' ? 'Le Haillan Rostand' : 'La Pardieu Gare',
             confirmedAt: at,
             expires: at + 60000,
           },
@@ -83,13 +83,14 @@ function install({ city, selections, catalog, network, rows, fault, hold, second
     bindings,
     board: () => board,
     proof(row, stops) {
-      const m = measures.get(row.vehicleId)
-      if (!m || stops.at(-1)?.stopId !== 'PAGAA' || stops.length < 3) return
-      const target = { stopRef: 'PAGAA', stopOrder: stops.length, x: 900 }
+      const m = measures.get(row.lineId + ":" + row.vehicleId)
+      const stopRef = city === 'bordeaux' ? '7337' : 'PAGAA'
+      if (!m || stops.at(-1)?.stopId !== stopRef || stops.length < 3) return
+      const target = { stopRef, stopOrder: stops.length, x: 900 }
       const distances = stops.map((_, i) => (i === 0 ? 0 : 300 + (600 * (i - 1)) / (stops.length - 2)))
       const limits = { budgetMs: 60000, maxGapMs: 30000, maxSpeed: 20, radius: 10, errorM: 10 }
       const route = {
-        networkId: 101,
+        networkId: m.networkId,
         lineId: m.lineId,
         pathRef: 'S',
         shape: [

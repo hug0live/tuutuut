@@ -49,8 +49,8 @@ def config(c='t2c', count=1, certified=False, **opts):
                 second=[], hold=opts.pop('hold', []), **opts)
 
 
-def two_lines(cycle=False):
-    cfg = config(certified=True)
+def two_lines(cycle=False, city="t2c"):
+    cfg = config(city, certified=True)
     line = deepcopy(cfg['catalog']['lines'][0])
     line.update(id='Y', shortName='Y')
     if cycle:
@@ -132,8 +132,8 @@ def page(cfg, mode='production', width=1500, observer=False):
         ctx.close()
 
 
-def draft(p, index):
-    p.locator('#stop-search-input').fill('La Pardieu Gare')
+def draft(p, index, stop='La Pardieu Gare'):
+    p.locator('#stop-search-input').fill(stop)
     flush(p)
     p.locator('.result-button').first.evaluate('e=>e.click()')
     flush(p)
@@ -416,3 +416,56 @@ def worker():
         check('Q24.2', path+' hors ligne', p.evaluate(request, path), 0)
         check('Q24.2', path+' persistance', p.evaluate('async path=>!!(await caches.match(path))', path), False)
     ctx.close()
+
+
+def gps_changes():
+    for city in DATA:
+        cfg = two_lines(city=city)
+        selection = cfg['selections'][0]
+        stop = selection['stop']['name']
+        if city == 'tbm':
+            for line in cfg['catalog']['lines']:
+                line['patterns'].extend(p for p in CATALOGS[city]['lines'][0]['patterns']
+                                        if p['id'] == '59:1:077ab76603')
+            direction = cfg['catalog']['lines'][0]['directions'][0]
+            selection['directionName'] = direction['name']
+            for item in selection['lines']:
+                item['direction'] = direction
+        selection['lines'] = selection['lines'][:1]
+        cfg['hold'] = ['X']
+        with page(cfg) as p:
+            assert not snap(p)['markers'] and calls(p)
+            assert snap(p, 'net.hold=[];net.release()')['markers'] == ['98764']
+            p.evaluate("net.hold=['X','Y']")
+            advance(p, 10000)
+            draft(p, 2, stop)
+            p.locator('.nav-confirm-button').evaluate('e=>e.click()')
+            assert not snap(p)['markers']
+            assert not snap(p, 'net.release()')['markers']
+            draft(p, 1, stop)
+            p.locator('.nav-confirm-button').evaluate('e=>e.click()')
+            assert snap(p, 'net.release()')['markers'] == ['98764']
+            advance(p, 10000)
+            draft(p, 1, stop)
+            p.locator('.nav-multiselect__trigger').evaluate('e=>e.click()')
+            for box in p.locator('.nav-multiselect__option input').all():
+                box.evaluate('e=>e.click()')
+                flush(p)
+            p.locator('.nav-confirm-button').evaluate('e=>e.click()')
+            assert not snap(p)['markers'] and calls(p, 'Y')
+            assert not snap(p, "net.release('X')")['markers']
+            assert snap(p, "net.release('Y')")['markers'] == ['98765']
+
+    for collision in ('none', 'vehicle', 'marker'):
+        cfg = two_lines()
+        if collision == 'vehicle':
+            cfg['second'][0]['id'] = cfg['rows'][0]['id']
+        if collision == 'marker':
+            cfg['second'][0]['activity']['markerId'] = cfg['rows'][0]['activity']['markerId']
+        with page(cfg) as p:
+            s = snap(p)
+            assert calls(p) and calls(p, 'Y') and s['meta']
+            if collision == 'none':
+                assert sorted(s['markers']) == ['98764', '98765'], s
+            else:
+                assert not p.locator('.vehicle-marker').count(), s

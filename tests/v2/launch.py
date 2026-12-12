@@ -53,6 +53,10 @@ with ExitStack() as stack:
     b.BROWSER = pw.chromium.launch(executable_path=os.getenv('CHROMIUM') or shutil.which('chromium'),
                                    args=['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
     stack.callback(b.BROWSER.close)
+    b.gps_changes()
+    if os.getenv('GPS_ONLY') == '1':
+        print('GPS OK')
+        raise SystemExit
     b.startup()
     b.polling()
     b.expiry()
