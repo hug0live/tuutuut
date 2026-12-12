@@ -16,7 +16,7 @@ The user starts by choosing a city or transport network, then searches for a sto
 
 Once a stop is selected, the app lets the user choose a direction and one or more lines to display a compact dashboard. The dashboard separates scheduled departures, timestamped board forecasts and verified vehicle observations.
 
-Bus Tracker is the only supported live source. Live access is disabled until an authorized interface, reviewed bindings and publication budgets are available. The bundled GTFS calendars have expired as of the December 2026 acceptance run. The Lyon snapshot lacks T1.
+Bus Tracker is the only supported live source. Vercel and the default development server retrieve HTTP stop boards for selected stops and lines with exact network, line, platform and direction matches. Forecasts are separated from GTFS and expire after 60 seconds; ambiguous references and unresolved alerts are rejected. The GPS pilot currently covers Bordeaux A only. HTTP requests stop when the application is hidden or offline. The Lyon snapshot still lacks T1. The source's reuse terms remain to be confirmed.
 
 ## Supported Cities
 

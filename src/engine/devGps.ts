@@ -293,7 +293,7 @@ export async function poll(
       while (queue.length && !suspended && !requestSignal.aborted) {
         const row = queue.shift()!
         if (!/^TBM::VehicleTracking:[a-zA-Z0-9_-]+$/.test(row.marker)) continue
-        const d = await details.get('vehicle-journeys/' + row.marker, link.revision, 1000, requestSignal)
+        const d = await details.get('vehicle-journeys/' + row.marker, link.revision, 5000, requestSignal)
         const point = observation(runtime, link, direction, stops, row, d, Date.now())
         if (point) points.push(point)
       }

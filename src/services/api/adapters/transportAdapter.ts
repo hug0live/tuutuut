@@ -48,11 +48,15 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
     return gps && gps.route === lineId && gps.from <= Date.now() && Date.now() < gps.until
   }
   const busTrackerProvider = new QualifiedProvider(config.networkId, access)
+  const httpBoards = !config.access && (
+    (import.meta.env.PROD && import.meta.env.VITE_BT_PROD_GPS === true) ||
+    (import.meta.env.DEV && import.meta.env.VITE_BT_DEV_GPS === true && !import.meta.env.VITE_BT_DEV_BOARDS)
+  )
   return {
     source: { ...config.source, realtime: access?.declaredGps ? !!gps : !!access },
     async watchBoard(route, stop, direction, notify, signal) {
       if (
-        !import.meta.env.DEV ||
+        httpBoards || !import.meta.env.DEV ||
         !import.meta.env.VITE_BT_DEV_BOARDS ||
         (access && !access.declaredGps) ||
         signal.aborted
@@ -111,22 +115,26 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
       if (anchorStopId && !stops.length) return []
       return busTrackerProvider.getVehicles(lineId, directionId, stops, signal)
     },
-    async getRealtimePassages(stopId, requests = []) {
+    async getRealtimePassages(stopId, requests = [], signal, selectedRoutes = requests.map(r => r.lineId)) {
       const runtime = await catalog.loadCatalog().catch(() => null)
       if (!runtime) return withCoverage([], 'UNAVAILABLE')
       const now = Date.now()
       const planned = schedule(runtime, stopId, requests, now)
-      const rows = requests.map((req) => {
+      const rows = await Promise.all(requests.map(async (req) => {
         if (!req.directionId || req.mode === 'arrivals') return []
         try {
+          if (httpBoards) {
+            const { httpPassages } = await import('../../../engine/httpBoards')
+            return await httpPassages(runtime, config.networkId, req.lineId, stopId, req.directionId, selectedRoutes, signal)
+          }
           const board = access?.board?.(req.lineId, stopId, req.directionId, now)
           return busTrackerProvider.getPassages(req.lineId, stopId, now, board, req.directionId)
         } catch {
           // A failed board must not clear other platforms or the independent GTFS.
           return []
         }
-      })
-      if (!rows.some((x) => x.length)) return planned
+      }))
+      if (signal?.aborted || !rows.some((x) => x.length)) return planned
       return withCoverage(
         rows
           .flat()

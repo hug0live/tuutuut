@@ -91,7 +91,7 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
           anchorStopId: stop,
           vehicles: result.vehicles,
         },
-      ])
+      ], signal, selection.lines.map(i => i.line.id))
       if (signal.aborted) return
       if (!clockStable()) throw new Error('Horloge à vérifier')
       if (!subscription.current && adapter.watchBoard) {
