@@ -25,6 +25,66 @@ function coordinates(value: unknown): XY[] {
   return diagnosticPath({ paths: value })
 }
 
+// Narrow the GTFS variants using the actual course's remaining stop sequence.
+// A common prefix before the selected stop is not assumed to be the actual course.
+function courseApproaches(runtime: CatalogRuntime, passage: RealtimePassage, raw: unknown, now: number): LineStop[][] {
+  const src = passage.sourceJourney
+  if (!src || !passage.directionId || !object(raw) || raw.id !== src.marker ||
+      raw.networkId !== src.networkId || raw.lineId !== src.lineId ||
+      (raw.networkRef !== undefined && raw.networkRef !== src.networkRef) ||
+      !text(raw.journeyRef) || !text(raw.pathRef) || !text(raw.serviceDate) ||
+      raw.serviceDate.replaceAll('-', '') !== dateKey(now) ||
+      !['INBOUND','OUTBOUND'].includes(String(raw.direction)) ||
+      raw.destination !== passage.destination || raw.cancelled || raw.alertConflict ||
+      raw.partial || raw.delta || !Array.isArray(raw.calls) || !raw.calls.length) return []
+  const prefix = src.networkRef + ':StopPoint:'
+  if (!src.stopRef.startsWith(prefix)) return []
+  const target = src.stopRef.slice(prefix.length)
+  const refs: string[] = []
+  let previousOrder = -1, previousTime = -Infinity
+  for (const c of raw.calls) {
+    if (!object(c) || !text(c.stopRef) || !c.stopRef.startsWith(prefix) ||
+        !finite(c.stopOrder) || !Number.isSafeInteger(c.stopOrder) || c.stopOrder <= previousOrder ||
+        c.callStatus !== 'SCHEDULED' || c.cancelled || c.alertConflict) return []
+    const time = instant(c.expectedTime ?? c.aimedTime)
+    if (!Number.isFinite(time) || time < previousTime) return []
+    previousOrder = c.stopOrder
+    previousTime = time
+    refs.push(c.stopRef.slice(prefix.length))
+  }
+  if (refs.filter(r => r === target).length !== 1) return []
+  const call = raw.calls[refs.indexOf(target)]
+  if (!object(call) || !permitted(call, 'departure') ||
+      !(instant(call.expectedTime) > now) ||
+      (passage.plannedAt && instant(call.aimedTime) !== instant(passage.plannedAt))) return []
+  const patterns = runtime.lineById.get(passage.lineId)?.patterns.filter(p =>
+    p.headsign === raw.destination && p.stopIds.length >= refs.length &&
+    refs.every((ref, i) => p.stopIds[p.stopIds.length-refs.length+i] === ref)) ?? []
+  if (!patterns.length || patterns.some(p => p.directionId !== passage.directionId)) return []
+  const unique = new Map<string, LineStop[]>()
+  for (const pattern of patterns) {
+    const index = pattern.stopIds.length - refs.length + refs.indexOf(target)
+    const ids = pattern.stopIds.slice(0, index+1)
+    if (!ids.length || new Set(ids).size !== ids.length ||
+        ids.some(id => !runtime.stopById.has(id))) continue
+    const stops = ids.map((stopId, i) => ({
+      stopId, stopName: runtime.stopById.get(stopId)!.name,
+      sequence: i+1, distanceFromStart: i,
+    }))
+    unique.set(JSON.stringify(ids), stops)
+  }
+  return [...unique.values()]
+}
+
+function commonApproach(paths: LineStop[][]): LineStop[] {
+  const common: LineStop[] = []
+  for (const stop of [...(paths[0] ?? [])].reverse()) {
+    if (!paths.every(path => path[path.length-1-common.length]?.stopId === stop.stopId)) break
+    common.push(stop)
+  }
+  return common.reverse().map((stop,i) => ({...stop,sequence:i+1,distanceFromStart:i}))
+}
+
 function observation(runtime: CatalogRuntime, stops: LineStop[], passage: RealtimePassage, raw: unknown, pathValue: unknown, now: number) {
   const src = passage.sourceJourney
   if (!src || !passage.directionId || !object(raw) || raw.id !== src.marker || raw.networkId !== src.networkId ||
@@ -53,11 +113,6 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
     previousTime = time
     refs.push(c.stopRef.slice(prefix.length))
   }
-  const route = runtime.lineById.get(passage.lineId)
-  const matching = route?.patterns.filter(pattern =>
-    pattern.headsign === raw.destination && pattern.stopIds.length > refs.length &&
-    refs.every((ref, i) => pattern.stopIds[pattern.stopIds.length-refs.length+i] === ref)) ?? []
-  if (!matching.length || matching.some(pattern => pattern.directionId !== passage.directionId)) return
   const target = stops.at(-1)?.stopId
   if (!target || src.stopRef !== prefix + target || refs.filter(r => r === target).length !== 1) return
   const targetCall = calls[refs.indexOf(target)]
@@ -68,7 +123,6 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   const next = stops.findIndex(s => s.stopId === nextId)
   if (next < 1 || stops.filter(s=>s.stopId === nextId).length !== 1) return
   const previous = stops[next-1]!
-  if (matching.some(pattern => pattern.stopIds[pattern.stopIds.length-refs.length-1] !== previous.stopId)) return
   const path = coordinates(pathValue)
   if (path.length < 2) return
   const pos: XY = [p.longitude,p.latitude]
@@ -89,6 +143,13 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   const s = along(pos,25), a = stopDistance(previous.stopId), b = stopDistance(nextId), end = stopDistance(target)
   if (s === undefined || a === undefined || b === undefined || end === undefined ||
       !(a < s && s < b && b <= end)) return
+  // The actual path must also support the chosen upstream sequence, in order.
+  let last = -Infinity
+  for (const stop of stops) {
+    const at = stopDistance(stop.stopId)
+    if (at === undefined || at <= last) return
+    last = at
+  }
   // A measured position is not a prediction of when the vehicle crosses the stop.
   // Recheck remaining calls and geometry on each poll; never extrapolate.
   const expiresAt = Math.min(window[0]+budget, expected, passage.expiresAt ?? 0)
@@ -101,8 +162,8 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
     window, s, lat:p.latitude, lon:p.longitude, trip }
 }
 
-export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], passages: RealtimePassage[], scope: object, signal?: AbortSignal) {
-  if (suspended || signal?.aborted || stops.length < 2) return []
+export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], passages: RealtimePassage[], scope: object, signal?: AbortSignal): Promise<VehiclePosition[] & {lineStops?: LineStop[]}> {
+  if (suspended || signal?.aborted) return []
   const session = sessions.get(scope)
   const history = session?.runtime === runtime ? session.history : new DeclaredGps()
   sessions.set(scope,{runtime,history})
@@ -110,6 +171,7 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
     (p.expiresAt ?? 0)>Date.now())
   const queue = rows.filter(p=>rows.filter(r=>r.sourceJourney?.marker===p.sourceJourney?.marker).length===1)
   const points: NonNullable<ReturnType<typeof observation>>[] = []
+  const routes: { stops: LineStop[]; expectedAt: number; expiresAt: number }[] = []
   const controller = new AbortController()
   const combined = signal ? AbortSignal.any([signal,controller.signal]) : controller.signal
   async function read() {
@@ -120,11 +182,27 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
       const key = String(src.networkId)
       try {
         const d = await http.get(endpoint,key,5000,combined)
-        if (!object(d) || !object(d.position) || d.position.type !== 'GPS' ||
-            !fresh(windowOf(d.position.recordedAt),Date.now(),budget)) continue
-        const path = await http.get(endpoint+'/paths',key,5000,combined)
-        const point = observation(runtime,stops,row,d,path,Date.now())
-        if (point) points.push(point)
+        const candidates = courseApproaches(runtime,row,d,Date.now())
+        if (!candidates.length) continue
+        let actual = commonApproach(candidates)
+        if (object(d) && object(d.position) && d.position.type === 'GPS' &&
+            fresh(windowOf(d.position.recordedAt),Date.now(),budget)) {
+          const path = await http.get(endpoint+'/paths',key,5000,combined)
+          const now = Date.now()
+          const checked = candidates.flatMap(stops => {
+            const point = observation(runtime,stops,row,d,path,now)
+            return point ? [{stops,point}] : []
+          })
+          if (checked.length) {
+            actual = commonApproach(checked.map(c => c.stops))
+            // A single common segment must be demonstrated even if several
+            // upstream variants remain possible.
+            const point = observation(runtime,actual,row,d,path,now)
+            if (point) points.push(point)
+          }
+        }
+        if (actual.length > 1) routes.push({stops:actual,
+          expectedAt:instant(row.expectedAt),expiresAt:row.expiresAt ?? 0})
       } catch (error) {
         if (error instanceof Error && /^(HTTP_(401|403|429)|SUSPENDED)$/.test(error.message)) {
           suspended = true
@@ -138,7 +216,12 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
   try {
     await Promise.all([read(),read()])
     if (combined.aborted || suspended) throw new Rejected('Suivi GPS indisponible')
-    return history.update(points,Date.now())
+    const now = Date.now()
+    const route = routes.filter(r => r.expiresAt > now && r.expectedAt > now)
+      .sort((a,b) => a.expectedAt-b.expectedAt)[0]
+    return Object.assign(history.update(points,now), {
+      lineStops: route?.stops ?? stops,
+    })
   } catch (error) {
     controller.abort()
     sessions.delete(scope)

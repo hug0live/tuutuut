@@ -115,7 +115,9 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
       }
       if (result.passages.length && !last.current?.vehicles.length) commit({ ...result })
       try {
-        result.vehicles = await adapter.getRealtimeVehicles(line.id, direction.id, stop, signal, gps.current, result.passages)
+        const vehicles = await adapter.getRealtimeVehicles(line.id, direction.id, stop, signal, gps.current, result.passages)
+        if (vehicles.lineStops) result.lineStops = vehicles.lineStops
+        result.vehicles = vehicles
         if (result.vehicles.length) result.updatedAt = new Date().toISOString()
         else if (!result.passages.some(p => p.sourceType === 'BOARD')) result.error = 'Aucune donnée temps réel disponible'
       } catch (error) {

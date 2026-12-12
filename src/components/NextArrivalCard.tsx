@@ -46,6 +46,19 @@ function formatExpectedTime(timestamp: string): string {
   }).format(new Date(timestamp));
 }
 
+function departureDayPrefix(timestamp: string, now = Date.now()): string {
+  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris",
+    year: "numeric", month: "2-digit", day: "2-digit" });
+  const date = new Date(timestamp);
+  if (!Number.isFinite(+date)) return "";
+  const today = day.format(now);
+  const expectedDay = day.format(date);
+  if (expectedDay === today) return "";
+  const tomorrow = new Date(Date.parse(today + "T12:00:00Z") + 86400000).toISOString().slice(0,10);
+  if (expectedDay === tomorrow) return "Demain · ";
+  return new Intl.DateTimeFormat("fr-FR", {timeZone:"Europe/Paris",weekday:"long",day:"numeric",month:"long"}).format(date) + " · ";
+}
+
 export function getArrivalSourceLabel(arrival: EstimatedArrival | null): string | null {
   if (!arrival?.sourceType) {
     return null;
@@ -71,8 +84,9 @@ export function formatArrivalCaption(
     return error ? unavailableMessage : emptyMessage;
   }
 
+  const dayPrefix = departureDayPrefix(arrival.expectedAt);
   if (arrival.sourceType === "THEORETICAL") {
-    return `Horaire théorique à ${formatExpectedTime(arrival.expectedAt)}`;
+    return `${dayPrefix}Horaire théorique à ${formatExpectedTime(arrival.expectedAt)}`;
   }
 
   if (arrival.sourceType === "BOARD" && arrival.plannedAt) {
@@ -81,14 +95,14 @@ export function formatArrivalCaption(
       const minutes = Math.floor(Math.abs(seconds) / 60), remainder = Math.abs(seconds) % 60;
       const duration = [minutes ? `${minutes} min` : "", remainder ? `${remainder} s` : ""].filter(Boolean).join(" ");
       const timing = seconds === 0 ? "À l’heure" : `${duration} ${seconds > 0 ? "de retard" : "d’avance"}`;
-      return `${timing} · prévu à ${formatExpectedTime(arrival.plannedAt)}${arrival.destination ? " · " + arrival.destination : ""}`;
+      return `${dayPrefix}${timing} · prévu à ${formatExpectedTime(arrival.plannedAt)}${arrival.destination ? " · " + arrival.destination : ""}`;
     }
   }
   if (arrival.sourceType === "BOARD" && arrival.publishedAt) {
-    return `Départ selon le tableau de ${formatExpectedTime(arrival.publishedAt)}${arrival.destination ? " · " + arrival.destination : ""}`;
+    return `${dayPrefix}Départ selon le tableau de ${formatExpectedTime(arrival.publishedAt)}${arrival.destination ? " · " + arrival.destination : ""}`;
   }
 
-  return `Prévu à ${formatExpectedTime(arrival.expectedAt)}`;
+  return `${dayPrefix}Prévu à ${formatExpectedTime(arrival.expectedAt)}`;
 }
 
 export function NextArrivalCard({

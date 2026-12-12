@@ -271,14 +271,11 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     );
     return arrivalsFromPassages;
   }, [nowMs, selection.lines, state.lines, state.passages]);
-  // Un espace par provenance si les deux existent. Ne pas annoncer le second
-  // comme une autre course en l'absence de preuve de jointure.
-  const scheduled = arrivalCandidates.filter(a=>a.sourceType==="THEORETICAL");
-  const announced = arrivalCandidates.filter(a=>a.sourceType!=="THEORETICAL");
-  const mixed = announced.length>0 && scheduled.length>0 && announced.some(a => !a.tripId);
-  const nextArrival = (mixed ? announced[0] : arrivalCandidates[0]) ?? null;
-  const followingArrival = (mixed ? scheduled[0] : arrivalCandidates[1]) ?? null;
-  const followingTitle = mixed ? "Horaire planifié" : "Départ suivant";
+  // After exact reconciliation, the two cards follow chronological order,
+  // regardless of the source of each departure.
+  const nextArrival = arrivalCandidates[0] ?? null;
+  const followingArrival = arrivalCandidates[1] ?? null;
+  const followingTitle = "Départ suivant";
   const isNextArrivalRealtime = nextArrival?.sourceType === "REALTIME";
   const isFollowingArrivalRealtime = followingArrival?.sourceType === "REALTIME";
   const showMobileDiagram = !(state.loading && state.lines.length === 0) && !(state.error && state.lines.length === 0);
