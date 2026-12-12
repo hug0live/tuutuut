@@ -26,8 +26,8 @@ export function useLinesByStop(stopId: string | null): LinesByStopState {
 
     let cancelled = false;
 
-    setState((currentState) => ({
-      ...currentState,
+    setState(() => ({
+      ...initialState,
       loading: true,
       error: null
     }));

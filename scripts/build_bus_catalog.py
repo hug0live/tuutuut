@@ -5,6 +5,8 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
+from datetime import datetime
 import zipfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -27,6 +29,8 @@ class TripRecord:
 
 def parse_gtfs_time_to_seconds(value: str) -> int:
     hours, minutes, seconds = (int(part) for part in value.split(":", 2))
+    if hours < 0 or not 0 <= minutes < 60 or not 0 <= seconds < 60:
+        raise ValueError(f"Heure GTFS incorrecte {value}")
     return hours * 3600 + minutes * 60 + seconds
 
 
@@ -49,11 +53,24 @@ def main() -> int:
         print(f"GTFS file not found: {gtfs_path}", file=sys.stderr)
         return 1
 
-    with zipfile.ZipFile(gtfs_path) as archive:
+    with gtfs_path.open("rb") as source, zipfile.ZipFile(source) as archive:
+        source.seek(0)
+        digest = hashlib.sha256()
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+        archive_sha256 = digest.hexdigest()
+        expected = os.environ.get(f"{network.upper()}_GTFS_SHA256")
+        if expected is not None and archive_sha256 != expected.lower():
+            raise ValueError("Empreinte GTFS incorrecte")
+        zones = {r["agency_timezone"] for r in iter_csv_rows(archive, "agency.txt")} if "agency.txt" in archive.namelist() else set()
+        if zones and zones != {"Europe/Paris"}:
+            raise ValueError(f"Fuseau non pris en charge {zones}")
         routes: dict[str, dict[str, str]] = {}
 
         for row in iter_csv_rows(archive, "routes.txt"):
             if row["route_type"] in route_types:
+                if row["route_id"] in routes or "|" in row["route_id"]:
+                    raise ValueError("Identifiant de ligne ambigu")
                 routes[row["route_id"]] = row
 
         trips: dict[str, TripRecord] = {}
@@ -64,10 +81,14 @@ def main() -> int:
             if route_id not in routes:
                 continue
 
+            if row["trip_id"] in trips:
+                raise ValueError("Identifiant de course dupliqué")
+            if row.get("direction_id") not in {"0", "1"} or not row.get("trip_headsign", "").strip():
+                continue
             trips[row["trip_id"]] = TripRecord(
                 route_id=route_id,
-                direction_id=row.get("direction_id", "0") or "0",
-                headsign=row.get("trip_headsign", "").strip() or f"Direction {row.get('direction_id', '0') or '0'}",
+                direction_id=row["direction_id"],
+                headsign=row["trip_headsign"].strip(),
                 service_id=row["service_id"],
             )
 
@@ -98,30 +119,34 @@ def main() -> int:
                 theoretical_schedule_by_key[key].append(parse_gtfs_time_to_seconds(departure))
 
         pattern_counter: Counter[tuple[str, str, str, tuple[str, ...]]] = Counter()
-        direction_name_counter: Counter[tuple[str, str, str]] = Counter()
         used_stop_ids: set[str] = set()
 
         for trip_id, stop_entries in trip_stop_sequences.items():
             stop_entries.sort(key=lambda item: item[0])
             stop_ids = tuple(stop_id for _, stop_id in stop_entries)
 
-            if len(stop_ids) < 2:
-                continue
+            sequences = [seq for seq, _ in stop_entries]
+            if len(stop_ids) < 2 or len(set(sequences)) != len(sequences) or sequences[0] < 0:
+                raise ValueError(f"Séquence d'arrêts invalide {trip_id}")
 
             trip = trips[trip_id]
             key = (trip.route_id, trip.direction_id, trip.headsign, stop_ids)
             pattern_counter[key] += 1
-            direction_name_counter[(trip.route_id, trip.direction_id, trip.headsign)] += 1
             used_stop_ids.update(stop_ids)
 
         stops: dict[str, dict[str, object]] = {}
 
+        parents = set()
         for row in iter_csv_rows(archive, "stops.txt"):
+            if row.get("location_type") == "1":
+                parents.add(row["stop_id"])
             stop_id = row["stop_id"]
 
             if stop_id not in used_stop_ids:
                 continue
 
+            if stop_id in stops or "|" in stop_id or stop_id.startswith("parent:"):
+                raise ValueError("Identifiant de quai ambigu")
             stops[stop_id] = {
                 "id": stop_id,
                 "name": row["stop_name"].strip(),
@@ -130,6 +155,10 @@ def main() -> int:
                 "lon": float(row["stop_lon"]) if row.get("stop_lon") else None,
             }
 
+        if not stops or used_stop_ids.difference(stops):
+            raise ValueError("Arrêts manquants")
+        if any(s["parentStation"] not in parents for s in stops.values() if "parentStation" in s):
+            raise ValueError("Station parente inconnue")
         lines: list[dict[str, object]] = []
         patterns_by_route: dict[str, list[dict[str, object]]] = defaultdict(list)
         used_service_ids = {service_id for _, _, _, service_id in event_rows.keys()}
@@ -165,14 +194,9 @@ def main() -> int:
                 if direction_id in seen_direction_ids:
                     continue
 
-                direction_name = max(
-                    (
-                        (count, headsign)
-                        for (candidate_route_id, candidate_direction_id, headsign), count in direction_name_counter.items()
-                        if candidate_route_id == route_id and candidate_direction_id == direction_id
-                    ),
-                    default=(0, f"Direction {direction_id}"),
-                )[1]
+                names = {p["headsign"] for p in route_patterns if p["directionId"] == direction_id}
+                # Une direction GTFS peut contenir plusieurs destinations.
+                direction_name = next(iter(names)) if len(names) == 1 else f"Sens {direction_id} · plusieurs destinations"
 
                 directions.append(
                     {
@@ -212,6 +236,10 @@ def main() -> int:
             if service_id not in used_service_ids:
                 continue
 
+            if service_id in service_index_by_id or row["start_date"] > row["end_date"]:
+                raise ValueError("Calendrier de service invalide")
+            for key in ("start_date", "end_date"):
+                datetime.strptime(row[key], "%Y%m%d")
             service_index_by_id[service_id] = len(services)
             services.append(
                 {
@@ -243,7 +271,12 @@ def main() -> int:
                 service_index_by_id[service_id] = len(services)
                 services.append(dict(id=service_id, days="0000000", startDate=row["date"], endDate=row["date"]))
 
+            datetime.strptime(row["date"], "%Y%m%d")
             service_index = service_index_by_id[service_id]
+            if row["exception_type"] not in {"1", "2"} or any(
+                service_index in bucket for bucket in exceptions[row["date"]].values()
+            ):
+                raise ValueError("Exception de calendrier invalide")
             exception_bucket = "add" if row["exception_type"] == "1" else "remove"
             exceptions[row["date"]][exception_bucket].append(service_index)
 
@@ -269,7 +302,9 @@ def main() -> int:
         "source": {
             "type": "official_gtfs_snapshot",
             "label": source_label,
-            "generatedFrom": str(gtfs_path),
+            "generatedFrom": gtfs_path.name,
+            "archiveSha256": archive_sha256,
+            "timezone": next(iter(zones), None),
         },
         "stops": sorted(stops.values(), key=lambda stop: (str(stop["name"]).lower(), str(stop["id"]))),
         "lines": lines,
@@ -282,7 +317,19 @@ def main() -> int:
     }
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
+    # Ne jamais laisser un instantané partiel si une validation ou écriture échoue.
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=output_path.parent,
+                                     delete=False) as target:
+        pending = Path(target.name)
+        try:
+            json.dump(catalog, target, ensure_ascii=False, indent=2, allow_nan=False)
+            target.flush()
+            os.fsync(target.fileno())
+            target.close()
+            pending.chmod(0o644)
+            pending.replace(output_path)
+        finally:
+            pending.unlink(missing_ok=True)
 
     print(f"Wrote {output_path}")
     print(f"Stops: {len(catalog['stops'])}")

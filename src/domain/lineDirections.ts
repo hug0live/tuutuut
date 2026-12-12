@@ -1,25 +1,10 @@
 import type { DirectionOption, Line, LineDirection } from "./types";
-import { normalizeSlugText } from "./text";
-
-const FALLBACK_DIRECTION: LineDirection = {
-  id: "default",
-  name: "Direction principale"
-};
-
-function normalizeDirectionValue(value: string): string {
-  return normalizeSlugText(value);
-}
-
 export function getLineDirections(line: Line): LineDirection[] {
-  if (line.directions && line.directions.length > 0) {
-    return line.directions;
-  }
-
-  return [FALLBACK_DIRECTION];
+  return line.directions?.filter(d=>d.name.trim() && d.id.trim()) ?? [];
 }
 
 export function getDirectionKey(direction: LineDirection): string {
-  return normalizeDirectionValue(direction.name) || normalizeDirectionValue(direction.id) || direction.id;
+  return direction.name;
 }
 
 export function findLineDirection(line: Line, directionKey: string | null): LineDirection | null {
@@ -27,7 +12,8 @@ export function findLineDirection(line: Line, directionKey: string | null): Line
     return null;
   }
 
-  return getLineDirections(line).find((direction) => getDirectionKey(direction) === directionKey) ?? null;
+  const candidates = getLineDirections(line).filter(direction => getDirectionKey(direction) === directionKey);
+  return candidates.length === 1 ? candidates[0]! : null;
 }
 
 export function getDirectionOptions(lines: Line[]): DirectionOption[] {
@@ -36,6 +22,7 @@ export function getDirectionOptions(lines: Line[]): DirectionOption[] {
   lines.forEach((line) => {
     getLineDirections(line).forEach((direction) => {
       const key = getDirectionKey(direction);
+      if (!findLineDirection(line, key)) return;
       const existingDirection = directionMap.get(key);
 
       if (existingDirection) {

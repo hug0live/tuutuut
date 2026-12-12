@@ -52,3 +52,25 @@ with tempfile.TemporaryDirectory() as root:
     print(json.dumps({city: {key: generate(folder, city, key) for key in variants}
                       for city, variants in [('tcl', ['tram']), ('t2c', ['dates', 'rights', 'frequency']),
                                              ('tbm', ['dates', 'rights', 'frequency'])]}))
+    # L'échec d'une mise à jour ne doit jamais écraser le dernier artefact.
+    output = folder / 'src/tbmBusCatalog.json'
+    before = output.read_bytes()
+    source = folder / 'source.zip'
+    with zipfile.ZipFile(source) as stream:
+        original = {name: stream.read(name) for name in stream.namelist()}
+    for defect in ('timezone', 'sequence', 'digest'):
+        files = original.copy()
+        env = {**os.environ, 'TBM_GTFS_ZIP': str(source)}
+        if defect == 'timezone':
+            files['agency.txt'] = b'agency_timezone\nAmerica/New_York\n'
+        if defect == 'sequence':
+            files['stop_times.txt'] = files['stop_times.txt'].replace(b'C0,2,P', b'C0,1,P')
+        if defect == 'digest':
+            env['TBM_GTFS_SHA256'] = '0' * 64
+        with zipfile.ZipFile(source, 'w') as stream:
+            for name, body in files.items():
+                stream.writestr(name, body)
+        result = subprocess.run([sys.executable, folder / 'scripts/build_bus_catalog.py', 'tbm'],
+                                capture_output=True, env=env)
+        assert result.returncode != 0, defect
+        assert output.read_bytes() == before, defect

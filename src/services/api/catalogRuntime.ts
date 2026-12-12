@@ -1,4 +1,4 @@
-import {Rejected} from "../../engine/acquisition";
+import {Rejected, text} from "../../engine/acquisition";
 import type { Line, LineDirection, LineStop, Stop } from "../../domain/types";
 import { normalizeSearchText } from "../../domain/text";
 
@@ -201,6 +201,11 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string) {
         if(!Array.isArray(catalog.lines)||!Array.isArray(catalog.stops)||
           (schedules&&(!schedules.exceptions||!schedules.stopSchedules||!Array.isArray(schedules.services)))||
           (source&&('checksum' in source||source.binding===null||source.mode!==undefined&&!['BUS','TRAMWAY','TROLLEYBUS','FERRY'].includes(String(source.mode)))))throw new Rejected('SCHEMA')
+        for (const list of [catalog.lines, catalog.stops]) {
+          const ids = list.map(item => item.id)
+          if (!ids.every(text) || new Set(ids).size !== ids.length) throw new Rejected('DUPLICATE_ID')
+        }
+        if (source?.timezone && source.timezone !== "Europe/Paris") throw new Rejected('TIMEZONE')
         const physicalStops = catalog.stops.map<Stop>((stop) => ({
           id: stop.id,
           name: stop.name,

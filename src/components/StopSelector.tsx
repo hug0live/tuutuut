@@ -91,7 +91,10 @@ export function StopSelector({
                       disabled={disabled}
                     >
                       <span className="result-button__title">{stop.name}</span>
-                      <span className="result-button__meta">Arrêt {networkLabel}</span>
+                      <span className="result-button__meta">Arrêt {networkLabel}
+                        {results.some(other=>other.id!==stop.id && other.name===stop.name)
+                          ? " · " + stop.id.replace(/^stop-group:/, "") : ""}
+                      </span>
                     </button>
                   </li>
                 );
