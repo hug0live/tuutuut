@@ -10,7 +10,8 @@ import archive from './tbmGps.json'
 type Shape = { points: number[][]; stops: (string | number)[][] }
 const shapes: Record<string, Shape> = archive.shapes
 const trips: Record<string, string> = archive.trips
-const api = 'https://bus-tracker.fr/api'
+// Production: reuse the existing same-origin Vercel HTTP rewrite.
+const api = import.meta.env.PROD ? '/api/bus-tracker' : 'https://bus-tracker.fr/api'
 const feed = new Feed(api)
 const details = new Requests(api)
 const budget = 60000
@@ -273,7 +274,10 @@ export async function poll(
   scope: object,
   signal?: AbortSignal,
 ) {
-  if (!import.meta.env.DEV || suspended || runtime.archiveSha256 !== link.revision || stops.length < 2)
+  if (
+    !(import.meta.env.DEV || (import.meta.env.PROD && import.meta.env.VITE_BT_PROD_GPS === true)) ||
+    suspended || runtime.archiveSha256 !== link.revision || stops.length < 2
+  )
     throw new Rejected('Suivi GPS indisponible')
   const session = sessions.get(scope)
   const history = session?.runtime === runtime ? session.history : new DeclaredGps()

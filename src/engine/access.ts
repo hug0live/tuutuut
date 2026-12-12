@@ -35,7 +35,8 @@ function midnight(offsetDays: number) {
 }
 
 export const networkAccess: Access | undefined =
-  import.meta.env.DEV && import.meta.env.VITE_BT_DEV_GPS === true
+  ((import.meta.env.DEV && import.meta.env.VITE_BT_DEV_GPS === true) ||
+    (import.meta.env.PROD && import.meta.env.VITE_BT_PROD_GPS === true))
     ? {
         declaredGps: true,
         bindings: [

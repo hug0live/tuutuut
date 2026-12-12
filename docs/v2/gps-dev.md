@@ -1,6 +1,6 @@
 # Positions déclarées · Bordeaux A
 
-Le serveur de développement active le pilote par défaut sur `http://localhost:3000`. La configuration ne dépend ni de la date ni des options des prévisions. Pour désactiver le GPS localement, utiliser `VITE_BT_DEV_GPS=false npm run dev`. Le build de production exclut le pilote. Les [conditions d’accès](bus-tracker-production.md) restent applicables.
+Le serveur de développement active le pilote par défaut sur `http://localhost:3000`. La configuration ne dépend ni de la date ni des options des prévisions. Pour désactiver le GPS localement, utiliser `VITE_BT_DEV_GPS=false npm run dev`. Le build Vercel active également le pilote Bordeaux A via le relais HTTP existant `/api/bus-tracker`. Les autres builds, dont GitHub Pages sans ce relais, restent désactivés par défaut. Les contrôles R5 et l’arrêt en cas de refus HTTP sont inchangés. Le WebSocket reste limité aux origines acceptées en développement. Les droits de réutilisation ne sont pas établis par cette activation ; les [conditions d’accès](bus-tracker-production.md) restent applicables.
 
 ```sh
 npm run dev

@@ -79,7 +79,7 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
     searchStops: catalog.searchCatalogStops,
     getLinesByStop: catalog.getCatalogLinesByStop,
     async getLineStops(lineId, directionId, anchorStopId) {
-      if (import.meta.env.DEV && enabled(lineId) && directionId && anchorStopId) {
+      if (enabled(lineId) && directionId && anchorStopId) {
         const runtime = await catalog.loadCatalog()
         if (runtime.archiveSha256 === gps?.revision) {
           const { approach } = await import('../../../engine/devGps')
@@ -91,7 +91,7 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
     async getRealtimeVehicles(lineId, directionId, anchorStopId, signal, scope) {
       const runtime = await catalog.loadCatalog()
       if (!runtime.lineById.has(lineId)) return []
-      if (import.meta.env.DEV && access?.declaredGps) {
+      if (access?.declaredGps) {
         if (!gps || !enabled(lineId) || !directionId || !anchorStopId || !scope)
           throw new Error('Suivi direct non disponible')
         const token = generation

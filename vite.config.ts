@@ -75,12 +75,14 @@ export default defineConfig(({ mode, command }) => {
   const busTrackerProxyPath = normalizeBusTrackerProxyPath(env.VITE_BUS_TRACKER_PROXY_PATH);
   const lastUpdatedAt = resolveLastUpdatedAt(env);
   const devGps = command === "serve" && mode === "development" && env.VITE_BT_DEV_GPS !== "false";
+  const prodGps = command === "build" && (getProcessEnv().VITE_BT_PROD_GPS ?? env.VITE_BT_PROD_GPS) === "true";
   const localTracker = devGps || Boolean(env.VITE_BT_DEV_BOARDS && env.VITE_BT_BOARD_BUDGET_MS);
 
   return {
     base: resolveBasePath(env),
     define: {
       "import.meta.env.VITE_BT_DEV_GPS": JSON.stringify(devGps),
+      "import.meta.env.VITE_BT_PROD_GPS": JSON.stringify(prodGps),
       __APP_LAST_UPDATED_AT__: JSON.stringify(lastUpdatedAt)
     },
     plugins: [react()],
