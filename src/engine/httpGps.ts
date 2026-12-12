@@ -8,7 +8,6 @@ import type { LineStop, RealtimePassage, VehiclePosition } from '../domain/types
 
 const http = new Requests(import.meta.env.PROD ? '/api/bus-tracker' : 'https://bus-tracker.fr/api')
 const budget = 60000
-const maxSpeed = 25
 const sessions = new WeakMap<object, { runtime: CatalogRuntime; history: DeclaredGps }>()
 let suspended = false
 
@@ -90,8 +89,9 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   const s = along(pos,25), a = stopDistance(previous.stopId), b = stopDistance(nextId), end = stopDistance(target)
   if (s === undefined || a === undefined || b === undefined || end === undefined ||
       !(a < s && s < b && b <= end)) return
-  const expiresAt = Math.min(window[0]+budget, expected, passage.expiresAt ?? 0,
-    window[0]+Math.max(0,end-s-15)*1000/maxSpeed)
+  // A measured position is not a prediction of when the vehicle crosses the stop.
+  // Recheck remaining calls and geometry on each poll; never extrapolate.
+  const expiresAt = Math.min(window[0]+budget, expected, passage.expiresAt ?? 0)
   if (!(expiresAt > now)) return
   const trip = raw.journeyRef
   const vehicle: VehiclePosition = { vehicleId: String(raw.vehicle.id), markerId: src.marker,

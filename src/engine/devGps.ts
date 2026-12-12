@@ -192,8 +192,9 @@ export function observation(
     s - distances[next - 1]! <= margin
   )
     return
-  const crossing = window[0] + ((distances.at(-1)! - s - margin) * 1000) / maxSpeed
-  const expiresAt = Math.min(window[0] + budget, crossing, expected, link.until)
+  // Keep the measured position until its freshness or service evidence expires.
+  // maxSpeed remains a coherence check between actual observations, not a TTL.
+  const expiresAt = Math.min(window[0] + budget, expected, link.until)
   if (expiresAt <= now) return
   const vehicle: VehiclePosition = {
     vehicleId: row.vehicleId,
