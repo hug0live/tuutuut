@@ -30,6 +30,51 @@ function active(t: TheoreticalTimetables, index: number, key: string) {
   if (ex?.add.includes(index)) return true
   return key >= s.startDate && key <= s.endDate && s.days[(new Date(noon(key)).getUTCDay() + 6) % 7] === '1'
 }
+type EventRow = NonNullable<TheoreticalTimetables['events']>[string][number]
+// Catalogs are immutable snapshots. Validate all stops once per loaded revision.
+const checked = new WeakMap<TheoreticalTimetables, Set<string>>()
+function invalidTrips(t: TheoreticalTimetables) {
+  const cached = checked.get(t)
+  if (cached) return cached
+  const invalid = new Set<string>()
+  const byTrip = new Map<string, { key: string; row: EventRow }[]>()
+  for (const [key, entries] of Object.entries(t.events ?? {})) {
+    for (const row of entries) {
+      const [service, trip, order, dep, arr] = row
+      if (typeof trip !== 'string' || !trip.trim() || !Number.isSafeInteger(order) || order < 0 ||
+          !Number.isSafeInteger(service) || !t.services[service] ||
+          [arr, dep].some(v => v !== null && (!Number.isSafeInteger(v) || v < 0 || v >= 360000))) {
+        invalid.add(trip)
+        continue
+      }
+      const list = byTrip.get(trip) ?? []
+      list.push({ key, row })
+      byTrip.set(trip, list)
+    }
+  }
+  for (const [trip, calls] of byTrip) {
+    calls.sort((a,b) => a.row[2] - b.row[2])
+    const first = calls[0]!
+    const route = first.key.slice(0, first.key.lastIndexOf('|'))
+    let previous = -1
+    for (const [i, {key, row}] of calls.entries()) {
+      const before = calls[i - 1]
+      if (before && before.row[2] === row[2]) {
+        if (before.key !== key || before.row.some((v, n) => row[n] !== v)) invalid.add(trip)
+        continue
+      }
+      if (first.row[0] !== row[0] || key.slice(0, key.lastIndexOf('|')) !== route) invalid.add(trip)
+      for (const time of [row[4], row[3]]) {
+        if (time === null) continue
+        if (time < previous) invalid.add(trip)
+        previous = time
+      }
+    }
+  }
+  checked.set(t, invalid)
+  return invalid
+}
+
 export type Coverage = 'EXPIRED' | 'FUTURE' | 'NO_DEPARTURES' | 'UNAVAILABLE' | 'AVAILABLE'
 export function withCoverage(rows: RealtimePassage[], coverage: Coverage) {
   Object.defineProperty(rows, 'coverage', { value: coverage })
@@ -49,7 +94,8 @@ export function schedule(
   const first = [...dates, ...t.services.map((s) => s.startDate)].sort()[0]!
   const results: RealtimePassage[] = []
   const seen = new Set<string>()
-  let complete = true
+  const invalid = invalidTrips(t)
+  let complete = !!t.events && requests.length > 0
   for (const { lineId, directionId, mode = 'departures' } of requests) {
     for (const physical of resolveStopIds(runtime, stop)) {
       const line = runtime.lineById.get(lineId)
@@ -66,14 +112,14 @@ export function schedule(
       const entries = t.events?.[key]
       const times = entries
         ? entries.flatMap(([index, trip, sequence, departure, arrival]) => {
+            if (invalid.has(trip)) {
+              complete = false
+              return []
+            }
             const time = mode === 'departures' ? departure : arrival
             return time === null ? [] : [{ index, seconds: time, trip, sequence }]
           })
-        : mode === 'departures' && !t.events
-          ? (t.stopSchedules[key] ?? []).flatMap(([index, ds]) =>
-              ds.map((seconds) => ({ index, seconds, trip: '', sequence: 0 })),
-            )
-          : []
+        : []
       const max = times.reduce((m, x) => Math.max(x.seconds, m), 0)
       if (
         !times.some((x) => {
@@ -82,7 +128,7 @@ export function schedule(
         })
       )
         complete = false
-      for (let offset = -Math.ceil(max / 86400); offset <= 1; offset++) {
+      for (let offset = -Math.ceil(max / 86400); offset <= 2; offset++) {
         const ref = new Date(noon(today) + dayMs * offset),
           day = dateKey(+ref)
         const start = +buildDateFromSeconds(ref, 0)

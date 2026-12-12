@@ -1,0 +1,102 @@
+import { object, text, Rejected, type Json } from './acquisition'
+import { fresh, windowOf, epochNs } from './motion'
+import type { Access, Board } from './access'
+import type { Binding } from './bindings'
+
+// Local contract for an authorized decoder, not a description of a third-party wire format.
+// A decoder must not invent continuity by numbering messages in order of receipt.
+type Transport = {
+  open: () => WebSocket
+  subscribe: (socket: WebSocket) => void
+  decode: (raw: unknown) => unknown
+}
+type Platform = Omit<Board, 'data' | 'revision'>
+
+export class DevelopmentBoardSocket {
+  private socket?: WebSocket | undefined
+  private snapshot?: Json | undefined
+  private lastRead = -Infinity
+  readonly access: Access
+
+  constructor(
+    private link: Binding,
+    private platform: Platform,
+    private transport: Transport,
+    private clock: () => number = () => Date.now(),
+  ) {
+    this.access = {
+      bindings: [link],
+      board: (route, stopId, direction, now) => {
+        if (route !== link.route || stopId !== platform.stopId || direction !== platform.direction) return
+        if (!this.validTime(now) || !this.snapshot ||
+            !fresh(windowOf(this.snapshot.at), now, platform.budget)) return
+        return { ...platform, data: this.snapshot, revision: link.revision }
+      },
+    }
+  }
+
+  private validTime(now: number) {
+    if (!(this.link.from <= now && now < this.link.until && now >= this.lastRead)) {
+      this.close()
+      return false
+    }
+    this.lastRead = now
+    return true
+  }
+
+  close() {
+    const socket = this.socket
+    this.socket = undefined
+    this.snapshot = undefined
+    socket?.close()
+  }
+
+  connect() {
+    if (!import.meta.env.DEV) throw new Rejected('DEV_ONLY')
+    this.close()
+    this.lastRead = -Infinity
+    const { link, platform } = this
+    if (!this.validTime(this.clock()) || !text(link.revision) || !text(link.source) ||
+        !text(platform.ref) || !text(platform.destination) || !text(platform.direction) ||
+        !Number.isFinite(platform.budget) || platform.budget <= 0) throw new Rejected('BINDING')
+    const socket = this.transport.open()
+    this.socket = socket
+    let sequence: number | undefined
+    let subscribed = false
+    const withdraw = () => {
+      if (this.socket === socket) this.close()
+    }
+    socket.onerror = socket.onclose = withdraw
+    socket.onopen = () => {
+      if (this.socket !== socket) return
+      try {
+        this.transport.subscribe(socket)
+        subscribed = true
+      } catch {
+        withdraw()
+      }
+    }
+    socket.onmessage = ({ data }) => {
+      if (this.socket !== socket) return
+      try {
+        const f = this.transport.decode(data)
+        const now = this.clock()
+        if (!subscribed || !this.validTime(now) || !object(f) || f.channel !== 'stopDepartures' ||
+            f.full !== true || f.revision !== link.revision || f.networkId !== link.networkId ||
+            f.lineId !== link.lineId || typeof f.sequence !== 'number' ||
+            !Number.isSafeInteger(f.sequence) || f.sequence < 0 ||
+            (sequence !== undefined && f.sequence !== sequence + 1) ||
+            !object(f.data) || f.data.stopPointRef !== platform.ref || !Array.isArray(f.data.departures) ||
+            !fresh(windowOf(f.data.at), now, platform.budget) ||
+            (this.snapshot && epochNs(f.data.at)! < epochNs(this.snapshot.at)!)) {
+          withdraw()
+          return
+        }
+        sequence = f.sequence
+        this.snapshot = f.data
+      } catch {
+        withdraw()
+      }
+    }
+  }
+}

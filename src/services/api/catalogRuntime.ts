@@ -206,6 +206,26 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string) {
           if (!ids.every(text) || new Set(ids).size !== ids.length) throw new Rejected('DUPLICATE_ID')
         }
         if (source?.timezone && source.timezone !== "Europe/Paris") throw new Rejected('TIMEZONE')
+        // Compact snapshots store lossless indices in the trip column on disk.
+        if (schedules && 'tripIds' in schedules) {
+          const ids = schedules.tripIds
+          if (!schedules.events || !Array.isArray(ids) || !ids.every(text) ||
+              new Set(ids).size !== ids.length) throw new Rejected('SCHEMA')
+          for (const calls of Object.values(schedules.events)) {
+            for (const row of calls) {
+              const index: unknown = row[1]
+              if (typeof index !== 'number' || !Number.isSafeInteger(index) ||
+                  index < 0 || index >= ids.length) throw new Rejected('SCHEMA')
+              row[1] = ids[index]!
+            }
+          }
+          Reflect.deleteProperty(schedules, 'tripIds')
+        }
+        if (schedules?.events && source?.timezone !== "Europe/Paris") throw new Rejected('TIMEZONE')
+        if (catalog.stops.some(({lat, lon}) =>
+          (lat !== null && (!Number.isFinite(lat) || Math.abs(lat) > 90)) ||
+          (lon !== null && (!Number.isFinite(lon) || Math.abs(lon) > 180))
+        )) throw new Rejected('SCHEMA')
         const physicalStops = catalog.stops.map<Stop>((stop) => ({
           id: stop.id,
           name: stop.name,

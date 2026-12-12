@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 from datetime import datetime
@@ -28,6 +29,8 @@ class TripRecord:
 
 
 def parse_gtfs_time_to_seconds(value: str) -> int:
+    if not re.fullmatch(r"[0-9]{1,2}:[0-5][0-9]:[0-5][0-9]", value):
+        raise ValueError(f"Heure GTFS incorrecte {value}")
     hours, minutes, seconds = (int(part) for part in value.split(":", 2))
     if hours < 0 or not 0 <= minutes < 60 or not 0 <= seconds < 60:
         raise ValueError(f"Heure GTFS incorrecte {value}")
@@ -63,7 +66,7 @@ def main() -> int:
         if expected is not None and archive_sha256 != expected.lower():
             raise ValueError("Empreinte GTFS incorrecte")
         zones = {r["agency_timezone"] for r in iter_csv_rows(archive, "agency.txt")} if "agency.txt" in archive.namelist() else set()
-        if zones and zones != {"Europe/Paris"}:
+        if zones != {"Europe/Paris"}:
             raise ValueError(f"Fuseau non pris en charge {zones}")
         routes: dict[str, dict[str, str]] = {}
 
@@ -81,7 +84,7 @@ def main() -> int:
             if route_id not in routes:
                 continue
 
-            if row["trip_id"] in trips:
+            if not row["trip_id"].strip() or not row["service_id"].strip() or row["trip_id"] in trips:
                 raise ValueError("Identifiant de course dupliqué")
             if row.get("direction_id") not in {"0", "1"} or not row.get("trip_headsign", "").strip():
                 continue
@@ -92,7 +95,7 @@ def main() -> int:
                 service_id=row["service_id"],
             )
 
-        trip_stop_sequences: dict[str, list[tuple[int, str]]] = defaultdict(list)
+        trip_stop_sequences: dict[str, list[tuple[int, str, int | None, int | None]]] = defaultdict(list)
         theoretical_schedule_by_key: dict[tuple[str, str, str, str], list[int]] = defaultdict(list)
 
         event_rows = defaultdict(list)
@@ -104,28 +107,39 @@ def main() -> int:
                 continue
 
             trip = trips[trip_id]
-            trip_stop_sequences[trip_id].append((int(row["stop_sequence"]), row["stop_id"]))
+            sequence = int(row["stop_sequence"])
+            arrival = parse_gtfs_time_to_seconds(row["arrival_time"]) if row.get("arrival_time") else None
+            departure = parse_gtfs_time_to_seconds(row["departure_time"]) if row.get("departure_time") else None
+            trip_stop_sequences[trip_id].append((sequence, row["stop_id"], arrival, departure))
 
             # A template trip is not a departure at its template time.
             if trip_id in frequency_trips or row.get("timepoint") == "0":
                 continue
-            departure = row.get("departure_time") if row.get("pickup_type") in (None, "", "0") else None
-            arrival = row.get("arrival_time") if row.get("drop_off_type") in (None, "", "0") else None
+            if row.get("pickup_type") not in (None, "", "0"):
+                departure = None
+            if row.get("drop_off_type") not in (None, "", "0"):
+                arrival = None
             key = (trip.route_id, trip.direction_id, row["stop_id"], trip.service_id)
-            event_rows[key].append((trip_id, int(row["stop_sequence"]),
-                                    parse_gtfs_time_to_seconds(departure) if departure else None,
-                                    parse_gtfs_time_to_seconds(arrival) if arrival else None))
-            if departure:
-                theoretical_schedule_by_key[key].append(parse_gtfs_time_to_seconds(departure))
+            event_rows[key].append((trip_id, sequence, departure, arrival))
+            if departure is not None:
+                theoretical_schedule_by_key[key].append(departure)
 
         pattern_counter: Counter[tuple[str, str, str, tuple[str, ...]]] = Counter()
         used_stop_ids: set[str] = set()
 
         for trip_id, stop_entries in trip_stop_sequences.items():
             stop_entries.sort(key=lambda item: item[0])
-            stop_ids = tuple(stop_id for _, stop_id in stop_entries)
-
-            sequences = [seq for seq, _ in stop_entries]
+            # Validate the unfiltered trip, including calls with restricted boarding.
+            previous = -1
+            for sequence, _, arrival, departure in stop_entries:
+                for current in (arrival, departure):
+                    if current is None:
+                        continue
+                    if current < previous:
+                        raise ValueError(f"Chronologie GTFS invalide {trip_id} à la séquence {sequence}")
+                    previous = current
+            stop_ids = tuple(entry[1] for entry in stop_entries)
+            sequences = [entry[0] for entry in stop_entries]
             if len(stop_ids) < 2 or len(set(sequences)) != len(sequences) or sequences[0] < 0:
                 raise ValueError(f"Séquence d'arrêts invalide {trip_id}")
 
@@ -147,12 +161,15 @@ def main() -> int:
 
             if stop_id in stops or "|" in stop_id or stop_id.startswith("parent:"):
                 raise ValueError("Identifiant de quai ambigu")
+            lat, lon = float(row["stop_lat"]), float(row["stop_lon"])
+            if not -90 <= lat <= 90 or not -180 <= lon <= 180:
+                raise ValueError(f"Coordonnées de quai invalides {stop_id}")
             stops[stop_id] = {
                 "id": stop_id,
                 "name": row["stop_name"].strip(),
                 **({"parentStation": row["parent_station"]} if row.get("parent_station") else {}),
-                "lat": float(row["stop_lat"]) if row.get("stop_lat") else None,
-                "lon": float(row["stop_lon"]) if row.get("stop_lon") else None,
+                "lat": lat,
+                "lon": lon,
             }
 
         if not stops or used_stop_ids.difference(stops):
@@ -218,6 +235,7 @@ def main() -> int:
             lines.append(
                 {
                     "id": route_id,
+                    "routeType": route_row["route_type"],
                     "shortName": route_row["route_short_name"].strip(),
                     "longName": route_row["route_long_name"].strip(),
                     "color": f"#{route_row['route_color']}" if route_row.get("route_color") else None,
@@ -259,6 +277,9 @@ def main() -> int:
                     "endDate": row["end_date"],
                 }
             )
+
+        if any(not re.fullmatch("[01]{7}", str(s["days"])) for s in services):
+            raise ValueError("Jours de service invalides")
 
         exceptions: dict[str, dict[str, list[int]]] = defaultdict(lambda: {"add": [], "remove": []})
 
@@ -316,13 +337,39 @@ def main() -> int:
         },
     }
 
+    day = os.environ.get("GTFS_SERVICE_DATE")
+    if day:
+        weekday = datetime.strptime(day, "%Y%m%d").weekday()
+        active = {i for i, s in enumerate(services)
+                  if s["startDate"] <= day <= s["endDate"] and s["days"][weekday] == "1"}
+        changes = exceptions.get(day, {"add": [], "remove": []})
+        active.update(changes["add"])
+        active.difference_update(changes["remove"])
+        target = "T1" if network == "tcl" else "A"
+        lines_found = [line["id"] for line in lines
+                       if line["shortName"] == target and line["routeType"] == "0"]
+        if len(lines_found) != 1 or not any(
+            key.split("|")[0] == lines_found[0] and any(
+                row[0] in active and row[3] is not None for row in calls)
+            for key, calls in events.items()
+        ):
+            raise ValueError(f"Tram {target} non qualifié pour {day}")
+
+    if os.environ.get("GTFS_COMPACT") == "1":
+        # Intern trip IDs without changing their meaning or the arrival/departure flags.
+        indices: dict[str, int] = {}
+        for calls in events.values():
+            for call in calls:
+                call[1] = indices.setdefault(call[1], len(indices))
+        catalog["theoreticalTimetables"]["tripIds"] = list(indices)
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     # Ne jamais laisser un instantané partiel si une validation ou écriture échoue.
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=output_path.parent,
                                      delete=False) as target:
         pending = Path(target.name)
         try:
-            json.dump(catalog, target, ensure_ascii=False, indent=2, allow_nan=False)
+            json.dump(catalog, target, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
             target.flush()
             os.fsync(target.fileno())
             target.close()

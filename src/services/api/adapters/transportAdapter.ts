@@ -57,19 +57,18 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
     async getRealtimePassages(stopId, requests = []) {
       const runtime = await catalog.loadCatalog().catch(() => null)
       if (!runtime) return withCoverage([], 'UNAVAILABLE')
-      const rows = await Promise.all(
-        requests.map(async (req) => {
-          if (!req.vehicles)
-            await this.getRealtimeVehicles(req.lineId, req.directionId, req.anchorStopId).catch(() => [])
-          const now = Date.now()
-          const board =
-            req.directionId && req.mode !== 'arrivals'
-              ? access?.board?.(req.lineId, stopId, req.directionId, now)
-              : undefined
+      const now = Date.now()
+      const planned = schedule(runtime, stopId, requests, now)
+      const rows = requests.map((req) => {
+        if (!req.directionId || req.mode === 'arrivals') return []
+        try {
+          const board = access?.board?.(req.lineId, stopId, req.directionId, now)
           return busTrackerProvider.getPassages(req.lineId, stopId, now, board, req.directionId)
-        }),
-      )
-      const planned = schedule(runtime, stopId, requests, Date.now())
+        } catch {
+          // A failed board must not clear other platforms or the independent GTFS.
+          return []
+        }
+      })
       if (!rows.some((x) => x.length)) return planned
       return withCoverage(
         rows

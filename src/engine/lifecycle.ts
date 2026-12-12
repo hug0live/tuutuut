@@ -1,5 +1,5 @@
 import { finite, id, object, text, type Json } from './acquisition'
-import { Tracks, windowOf, diagnosticPath, project, instant, type Limits, type XY } from './motion'
+import { Tracks, windowOf, fresh, diagnosticPath, project, instant, type Limits, type XY } from './motion'
 import { assess, type Evidence, type Corridor } from './verification'
 import { departures, permitted, type Forecast } from './forecasts'
 import { dateKey } from './schedule'
@@ -211,6 +211,9 @@ export class LiveSession {
   readonly measurements = new Map<string, XY>()
   readonly episodes = new Map<number, string>()
   episodeCount = 0
+  // A delta cannot arbitrate a conflicting assignment. Only a new snapshot can.
+  private blockedMarkers = new Set<string>()
+  private blockedVehicles = new Set<number>()
   private connected = false
   private synchronized = false
   private points = new Map<string, { expires: number; proof: Evidence }>()
@@ -231,6 +234,8 @@ export class LiveSession {
       this.connected = false
       this.synchronized = false
       this.episodes.clear()
+      this.blockedMarkers.clear()
+      this.blockedVehicles.clear()
       this.details.reset()
       this.view.ended.clear()
       this.points.clear()
@@ -285,8 +290,8 @@ export class LiveSession {
     }
     const decision = assess(proof, this.route, this.tracks, now)
     this.points.delete(proof.markerId)
-    if (decision.admitted && decision.expiresAt)
-      this.points.set(proof.markerId, { proof, expires: decision.expiresAt })
+    if (decision.admitted && decision.visibleUntil)
+      this.points.set(proof.markerId, { proof, expires: decision.visibleUntil })
     return { ...decision, inherited: previous === key ? 1 : 0 }
   }
   receive(generation: number, revision: string, rows: Evidence[], now: number, full: boolean) {
@@ -295,6 +300,11 @@ export class LiveSession {
     if (full) {
       this.points.clear()
       this.synchronized = true
+      this.blockedMarkers.clear()
+      this.blockedVehicles.clear()
+    } else {
+      this.current(now)
+      if (!this.connected) return
     }
     const uniqueRows = Array.from(new Map(rows.map((r) => [JSON.stringify(r), r])).values())
     const vehicles = new Set<number>(),
@@ -307,14 +317,33 @@ export class LiveSession {
       vehicles.add(row.vehicleId)
       markers.add(row.markerId)
     }
-    const admitted = uniqueRows.filter((proof) => {
-      if (collisions.has(proof.vehicleId) || duplicateMarkers.has(proof.markerId)) {
-        this.revoke(proof.markerId)
-        this.tracks.snapshots.delete(proof.networkId + ':' + proof.vehicleId)
-        return false
+    const previous = [...this.points.values()].map(({ proof }) => proof)
+    const quarantine = (p: Evidence) => {
+      this.blockedMarkers.add(p.markerId)
+      this.blockedVehicles.add(p.vehicleId)
+    }
+    for (const row of uniqueRows) {
+      if (collisions.has(row.vehicleId) || duplicateMarkers.has(row.markerId)) quarantine(row)
+      for (const old of previous) {
+        if (row.markerId !== old.markerId && row.vehicleId !== old.vehicleId) continue
+        if (row.markerId !== old.markerId || row.vehicleId !== old.vehicleId ||
+            row.ref !== old.ref || row.journeyRef !== old.journeyRef ||
+            row.serviceDate !== old.serviceDate || row.lineId !== old.lineId ||
+            row.pathRef !== old.pathRef || row.direction !== old.direction) {
+          quarantine(old)
+          quarantine(row)
+        }
       }
-      return this.accept(proof, now).admitted
-    })
+    }
+    const blocked = (p: Evidence) =>
+      this.blockedMarkers.has(p.markerId) || this.blockedVehicles.has(p.vehicleId)
+    for (const row of [...previous, ...uniqueRows]) {
+      if (!blocked(row)) continue
+      quarantine(row)
+      this.revoke(row.markerId)
+      this.tracks.snapshots.delete(row.networkId + ':' + row.vehicleId)
+    }
+    const admitted = uniqueRows.filter((proof) => !blocked(proof) && this.accept(proof, now).admitted)
     if (full)
       for (const key of this.tracks.snapshots.keys())
         if (!vehicles.has(Number(key.split(':')[1]))) this.tracks.snapshots.delete(key)
@@ -329,7 +358,8 @@ export class LiveSession {
   }
   updateBoard(board: Json, ref: string, now: number) {
     const at = instant(board.at)
-    if (!finite(at) || at < this.boardTime) return
+    if (!fresh(windowOf(board.at), now, this.route.limits.budgetMs) ||
+        board.stopPointRef !== ref || at < this.boardTime) return
     this.boardTime = at
     this.board = departures(
       board,
@@ -343,7 +373,7 @@ export class LiveSession {
   current(now: number) {
     if (now < this.lastNow) this.disconnect()
     this.lastNow = now
-    for (const [marker, { expires }] of this.points) if (now >= expires) this.points.delete(marker)
+    for (const [marker, { expires }] of this.points) if (now >= expires) this.revoke(marker)
     this.board = this.board.filter((x) => x.expires > now)
     return { points: [...this.points.values()], board: this.board.slice() }
   }

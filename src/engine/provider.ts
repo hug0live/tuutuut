@@ -52,7 +52,7 @@ export class QualifiedProvider {
           proof.target.stopOrder !== stops.at(-1)?.sequence ||
           distances.length !== stops.length ||
           proof.target.x !== distances.at(-1) ||
-          distances.some((d, i) => !Number.isFinite(d) || (i > 0 && d <= distances[i - 1]!))
+          distances.some((d, i) => !Number.isFinite(d) || d < 0 || (i > 0 && d <= distances[i - 1]!))
         )
           continue
         const tracks = this.tracks.get(key) ?? new Tracks(route.limits)

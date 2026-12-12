@@ -1,5 +1,5 @@
 import { object, text, type Json } from './acquisition'
-import { instant, fresh } from './motion'
+import { instant, fresh, windowOf } from './motion'
 import { occurrence } from './bindings'
 export type Mode = 'arrival' | 'departure'
 export function permitted(call: Json, mode: Mode) {
@@ -34,23 +34,33 @@ export function departures(
   const at = board.at
   if (
     !text(at) ||
-    !fresh([instant(at), instant(at)], now, budget) ||
+    !fresh(windowOf(at), now, budget) ||
     !text(stopRef) ||
     board.stopPointRef !== stopRef ||
     !Array.isArray(board.departures)
   )
     return []
   const expires = instant(at) + budget
-  return board.departures.flatMap((row) => {
-    if (
-      !object(row) ||
-      row.lineId !== lineId ||
-      row.lineNetworkId !== networkId ||
-      row.stopRef !== stopRef ||
-      (destination !== undefined && row.destination !== destination) ||
-      !permitted(row, 'departure')
-    )
-      return []
+  // Resolve contradictions before dropping withdrawals. Neither list order nor
+  // a marker alone establishes which visit to a repeated stop is intended.
+  const relevant = board.departures.filter((row): row is Json =>
+    object(row) && row.lineId === lineId && row.lineNetworkId === networkId && row.stopRef === stopRef)
+  const ambiguous = new Set(relevant.filter(r => !Number.isSafeInteger(r.stopOrder)).map(r => r.journeyId))
+  const groups = new Map<string, { row: Json; signature: string; conflict: boolean }>()
+  for (const row of relevant) {
+    const key = text(row.journeyId)
+      ? ['trip', row.journeyId, ambiguous.has(row.journeyId) ? null : row.stopOrder]
+      : ['anonymous', row.destination, row.aimedTime ?? row.expectedTime]
+    const id = JSON.stringify(key)
+    const signature = JSON.stringify([row.destination, row.stopOrder, row.expectedTime, row.aimedTime,
+      row.tracked === true, row.realtime === true, permitted(row, 'departure')])
+    const existing = groups.get(id)
+    if (!existing) groups.set(id, { row, signature, conflict: false })
+    else if (existing.signature !== signature) existing.conflict = true
+  }
+  return [...groups.values()].flatMap(({row, conflict}) => {
+    if (conflict || (destination !== undefined && row.destination !== destination) ||
+        !permitted(row, 'departure')) return []
     const plannedTime = text(row.aimedTime) && Number.isFinite(instant(row.aimedTime)) ? row.aimedTime : null
     const realtime =
       row.realtime === true && text(row.expectedTime) && Number.isFinite(instant(row.expectedTime))

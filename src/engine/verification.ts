@@ -1,5 +1,6 @@
 import { finite, id, text, type Candidate } from './acquisition'
 import { project, fresh, windowOf, Tracks, type XY, type Limits, projectGpsToLine } from './motion'
+import { dateKey, buildDateFromSeconds } from './schedule'
 import type { LineStop, Stop } from '../domain/types'
 
 export type Evidence = {
@@ -10,6 +11,8 @@ export type Evidence = {
   ref: string
   direction: string | null
   serviceDate: string
+  // Explicit attestation for a journey that extends beyond local midnight.
+  serviceWindow?: { date: string; journeyRef: string; start: number; end: number }
   journeyRef: string | null
   pathRef: string
   destination: string | null
@@ -32,6 +35,27 @@ export type Corridor = {
   direction: string
   reverseDirection?: string
 }
+function serviceDeadline(proof: Evidence, now: number): number {
+  const { serviceDate, serviceWindow: period, window } = proof
+  if (!text(serviceDate) || !window || !Number.isSafeInteger(now)) return NaN
+  const day = serviceDate.replaceAll('-', '')
+  const midnight = Date.parse(serviceDate + 'T00:00:00Z')
+  if (!finite(midnight) || !finite(new Date(window[0]).getTime())) return NaN
+  if (period !== undefined) {
+    if (!period || period.date !== serviceDate || period.journeyRef !== proof.journeyRef ||
+        !finite(period.start) || !finite(period.end) || !finite(new Date(period.start).getTime()) ||
+        dateKey(period.start) !== day || period.start > window[0] || now >= period.end) return NaN
+    // Same representable horizon as the importer (00:00:00 through 99:59:59).
+    const horizon = +buildDateFromSeconds(new Date(midnight), 100 * 3600)
+    if (period.end > horizon) return NaN
+    return period.end
+  }
+  if (dateKey(now) !== day || dateKey(window[0]) !== day) return NaN
+  // Europe/Paris midnight is at UTC+1 or UTC+2, including transition days.
+  const summer = midnight + 22 * 3600000
+  return dateKey(summer) === day ? summer + 3600000 : summer
+}
+
 export function assess(proof: Evidence, route: Corridor, tracks: Tracks, now: number) {
   const { limits } = route,
     { window, position: p } = proof
@@ -68,8 +92,14 @@ export function assess(proof: Evidence, route: Corridor, tracks: Tracks, now: nu
     finite(proof.expires) &&
     fresh(window, now, limits.budgetMs) &&
     now < proof.expires
+  const deadline = serviceDeadline(proof, now)
+  const length = route.shape.reduce((total, point, i, shape) => {
+    const prev = shape[i - 1]
+    return prev ? total + Math.hypot(point[0] - prev[0], point[1] - prev[1]) : total
+  }, 0)
+  const withinShape = finite(length) && finite(proof.target.x) && proof.target.x > 0 && proof.target.x <= length
   const track =
-    window && identity && gps && timed && s !== null
+    window && identity && gps && timed && withinShape && finite(deadline) && s !== null
       ? tracks.observe(key, { episode, x: p.x, y: p.y, s, window })
       : null
   const geometric =
@@ -83,6 +113,7 @@ export function assess(proof: Evidence, route: Corridor, tracks: Tracks, now: nu
     (track?.inferredDirection === 'backward' && proof.direction === route.direction) ||
     !!(geometric && proof.direction && geometric !== proof.direction)
   const service =
+    finite(deadline) && withinShape &&
     proof.active === true &&
     proof.status === 'online' &&
     text(proof.journeyRef) &&
@@ -103,7 +134,7 @@ export function assess(proof: Evidence, route: Corridor, tracks: Tracks, now: nu
     remaining > 0 &&
     (remaining > (limits.maxSpeed * (now - window[0])) / 1000 ||
       (proof.confirmedAt === now && proof.confirmedAt > window[1]))
-  const expiresAt = window ? Math.min(window[0] + limits.budgetMs, proof.expires) : null
+  const expiresAt = window ? Math.min(window[0] + limits.budgetMs, proof.expires, deadline) : null
   // Une confirmation ponctuelle ne certifie pas la desserte jusqu'au poll suivant.
   const possibleCrossing = window ? window[0] + (1000 * remaining) / limits.maxSpeed : NaN
   const visibleUntil =
