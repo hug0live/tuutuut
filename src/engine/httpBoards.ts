@@ -30,8 +30,9 @@ export async function httpPassages(
       network.countryCode !== 'FR' || network.timezone !== 'Europe/Paris' || !Array.isArray(network.lines))
     return []
   const networkRef = network.ref
+  const networkLines: unknown[] = network.lines
   function matchLine(local: string): number | undefined {
-    const matches = (network.lines as unknown[]).filter(row =>
+    const matches = networkLines.filter(row =>
       object(row) && row.archivedAt === null && Array.isArray(row.references) &&
       row.references.includes(networkRef + ':Line:' + local))
     const row = matches[0]
