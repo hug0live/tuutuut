@@ -312,11 +312,13 @@ export function lab(city = 't2c', time = start) {
       api.fresh([extra.received - extra.endToEndBound, extra.received], state.now, profile.budgetMs),
     )
   }
-  const provider = new api.QualifiedProvider(networkId, { bindings })
   function passages(vehicles, target = '1') {
-    return provider.getPassages(route, target, state.now, undefined, vehicles)
+    return adapter.getRealtimePassages(target, [
+      { lineId: route, directionId: request.directionId, vehicles },
+    ])
   }
   return Object.assign(state, {
+    bindings,
     api,
     adapter,
     request,

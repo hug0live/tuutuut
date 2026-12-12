@@ -158,6 +158,16 @@ integration('Q10.1', async (check) => {
       ['1', '0'],
     ]) {
       const l = lab(city)
+      // Même si le catalogue local bloque avant la requête, exercer le
+      // fournisseur sur la liste entière, dans les deux sens, sans attestation.
+      const evaluated = []
+      const provider = new l.api.QualifiedProvider(profiles[city][0], {
+        bindings: l.bindings,
+        proof(candidate) {
+          evaluated.push(candidate.vehicleId)
+          return undefined
+        },
+      })
       for (const i of [0, 1, 2]) {
         l.setLot(i)
         for (const d of order) {
@@ -168,6 +178,14 @@ integration('Q10.1', async (check) => {
             { lineId: route, directionId: d, anchorStopId: stop, vehicles },
           ])
           const k = city + ' lot ' + i + ' ordre ' + order + ' sens ' + d
+          evaluated.length = 0
+          const points = await provider.getVehicles(route, d, l.request.lineStops)
+          check(
+            k + ' identités examinées',
+            evaluated.slice().sort(),
+            capture[city].lots[i].data.map((x) => String(x.id)).sort(),
+          )
+          check(k + ' fournisseur sans attestation', ids(points), [])
           check(k, ids(vehicles), [])
           check(k + ' ETA', ids(cards.filter((x) => x.sourceType === 'REALTIME')), [])
         }
