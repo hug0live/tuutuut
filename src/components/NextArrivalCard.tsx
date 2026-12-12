@@ -75,6 +75,15 @@ export function formatArrivalCaption(
     return `Horaire théorique à ${formatExpectedTime(arrival.expectedAt)}`;
   }
 
+  if (arrival.sourceType === "BOARD" && arrival.plannedAt) {
+    const seconds = Math.round((Date.parse(arrival.expectedAt) - Date.parse(arrival.plannedAt)) / 1000);
+    if (Number.isFinite(seconds)) {
+      const minutes = Math.floor(Math.abs(seconds) / 60), remainder = Math.abs(seconds) % 60;
+      const duration = [minutes ? `${minutes} min` : "", remainder ? `${remainder} s` : ""].filter(Boolean).join(" ");
+      const timing = seconds === 0 ? "À l’heure" : `${duration} ${seconds > 0 ? "de retard" : "d’avance"}`;
+      return `${timing} · prévu à ${formatExpectedTime(arrival.plannedAt)}${arrival.destination ? " · " + arrival.destination : ""}`;
+    }
+  }
   if (arrival.sourceType === "BOARD" && arrival.publishedAt) {
     return `Départ selon le tableau de ${formatExpectedTime(arrival.publishedAt)}${arrival.destination ? " · " + arrival.destination : ""}`;
   }

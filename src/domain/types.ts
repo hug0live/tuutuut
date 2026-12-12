@@ -77,6 +77,9 @@ export type RealtimePassage = {
   status: RealtimePassageStatus;
   destination?: string;
   publishedAt?: string;
+  plannedAt?: string;
+  physicalStopId?: string;
+  scheduleMatchUnique?: boolean;
   sourceType?: "REALTIME" | "THEORETICAL" | "BOARD";
   sourceJourney?: { marker: string; networkId: number; lineId: number; networkRef: string; stopRef: string };
 };

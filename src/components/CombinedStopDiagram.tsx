@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useLineData, LineSubscription, type LoadedLine } from "../hooks/useLineData";
 import type { EstimatedArrival } from "../domain/arrivalEstimation";
 import { projectLineStops } from "../domain/lineProjection";
+import { reconcilePassages } from "../domain/reconcilePassages";
 import { isVehicleVisible, positionVehicles } from "../domain/vehiclePositioning";
 import type { LineStop, RealtimePassage, WatchSelection } from "../domain/types";
 import { useAppStore } from "../store/useAppStore";
@@ -137,6 +138,7 @@ function toEstimatedArrival(passage: RealtimePassage, nowMs: number): EstimatedA
   return {
     ...(passage.destination ? {destination:passage.destination} : {}),
     ...(passage.publishedAt ? {publishedAt: passage.publishedAt} : {}),
+    ...(passage.plannedAt ? {plannedAt: passage.plannedAt} : {}),
     ...(passage.vehicleId ? {vehicleId: passage.vehicleId} : {}),
     lineId: passage.lineId,
     ...(passage.tripId ? {tripId: passage.tripId} : {}),
@@ -148,11 +150,6 @@ function toEstimatedArrival(passage: RealtimePassage, nowMs: number): EstimatedA
     status: passage.status,
     ...(passage.sourceType ? { sourceType: passage.sourceType } : {})
   };
-}
-
-function filterOverlappingTheoreticalArrivals(arrivals: CombinedNextArrival[]): CombinedNextArrival[] {
-  // Des heures proches ne prouvent jamais que deux courses sont identiques.
-  return arrivals;
 }
 
 function dedupeRealtimeArrivals(arrivals: CombinedNextArrival[]): CombinedNextArrival[] {
@@ -243,8 +240,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
 
   const arrivalCandidates = useMemo<CombinedNextArrival[]>(() => {
     const arrivalsFromPassages = dedupeRealtimeArrivals(
-      filterOverlappingTheoreticalArrivals(
-        state.passages
+        reconcilePassages(state.passages, nowMs)
           .flatMap((passage) => {
             const selectionLine = selection.lines.find(
               (candidate) =>
@@ -272,7 +268,6 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
             ];
           })
           .sort((left, right) => left.secondsAway - right.secondsAway)
-      )
     );
     return arrivalsFromPassages;
   }, [nowMs, selection.lines, state.lines, state.passages]);
@@ -280,8 +275,8 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
   // comme une autre course en l'absence de preuve de jointure.
   const scheduled = arrivalCandidates.filter(a=>a.sourceType==="THEORETICAL");
   const announced = arrivalCandidates.filter(a=>a.sourceType!=="THEORETICAL");
-  const mixed = announced.length>0 && scheduled.length>0;
-  const nextArrival = announced[0] ?? scheduled[0] ?? null;
+  const mixed = announced.length>0 && scheduled.length>0 && announced.some(a => !a.tripId);
+  const nextArrival = (mixed ? announced[0] : arrivalCandidates[0]) ?? null;
   const followingArrival = (mixed ? scheduled[0] : arrivalCandidates[1]) ?? null;
   const followingTitle = mixed ? "Horaire planifié" : "Départ suivant";
   const isNextArrivalRealtime = nextArrival?.sourceType === "REALTIME";

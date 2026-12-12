@@ -159,6 +159,7 @@ export function schedule(
             lineId,
             directionId,
             stopId: stop,
+            physicalStopId: physical,
             expectedAt: new Date(time).toISOString(),
             minutesAway: Math.round((time - now) / 60000),
             status: 'SCHEDULED',
@@ -169,6 +170,11 @@ export function schedule(
       }
     }
   }
+  // Determine uniqueness before truncation, including simultaneous departures.
+  const matchKey = (p: RealtimePassage) => JSON.stringify([p.lineId,p.physicalStopId,p.directionId,p.expectedAt])
+  const counts = new Map<string, number>()
+  for (const p of results) counts.set(matchKey(p), (counts.get(matchKey(p)) ?? 0) + 1)
+  for (const p of results) p.scheduleMatchUnique = counts.get(matchKey(p)) === 1
   const rows = results.sort((a, b) => a.expectedAt.localeCompare(b.expectedAt)).slice(0, 16)
   return withCoverage(
     rows,

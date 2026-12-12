@@ -90,6 +90,7 @@ export async function httpPassages(
         if (f.source !== 'BT') continue
         rows.push({ lineId: route, stopId, directionId: direction, expectedAt: f.time,
           expiresAt: f.expires, publishedAt: f.at, destination,
+          physicalStopId: point, ...(f.plannedTime ? { plannedAt: f.plannedTime } : {}),
           ...(f.marker ? { sourceJourney: { marker: f.marker, networkId, lineId, networkRef, stopRef: pointRef } } : {}),
           status: 'SCHEDULED', sourceType: 'BOARD',
           minutesAway: Math.round((Date.parse(f.time) - now) / 60000) })

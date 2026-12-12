@@ -13,6 +13,7 @@ export type EstimatedArrival = {
   status: RealtimePassageStatus;
   destination?: string;
   publishedAt?: string;
+  plannedAt?: string;
   sourceType?: "REALTIME" | "THEORETICAL" | "BOARD";
 };
 
