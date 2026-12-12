@@ -78,8 +78,38 @@ function naturalSort(left: string, right: string): number {
   return left.localeCompare(right, "fr", { numeric: true, sensitivity: "base" });
 }
 
-function getStopGroupKey(stop: CatalogStop): string {
-  return stop.parentStation ? "parent:" + stop.parentStation : stop.id;
+// A GTFS parent is authoritative. Where absent, cluster only nearby, same-name
+// platforms. Complete-link distance prevents chains from merging distant stops.
+const MAX_PLATFORM_DISTANCE_METERS = 150;
+function nearby(a: CatalogStop, b: CatalogStop): boolean {
+  if (a.lat === null || a.lon === null || b.lat === null || b.lon === null) return false;
+  const radians = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * radians;
+  const dLon = (b.lon - a.lon) * radians;
+  const h = Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.lat * radians) * Math.cos(b.lat * radians) * Math.sin(dLon / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.sqrt(Math.min(1, h))) <= MAX_PLATFORM_DISTANCE_METERS;
+}
+
+function stopGroupKeys(stops: CatalogStop[]): Map<string, string> {
+  const keys = new Map<string, string>();
+  const orphans = new Map<string, CatalogStop[][]>();
+  for (const stop of [...stops].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (stop.parentStation) {
+      keys.set(stop.id, "parent:" + stop.parentStation);
+      continue;
+    }
+    const name = normalizeText(stop.name).replace(/\s+/g, " ");
+    const groups = orphans.get(name) ?? [];
+    const matches = name ? groups.filter(group => group.every(member => nearby(member, stop))) : [];
+    // Ambiguous proximity to several clusters is not a reason to merge them.
+    const group = matches.length === 1 ? matches[0]! : [stop];
+    if (matches.length === 1) group.push(stop);
+    else groups.push(group);
+    orphans.set(name, groups);
+    keys.set(stop.id, group[0]!.id);
+  }
+  return keys;
 }
 
 function buildLogicalStopId(groupKey: string): string {
@@ -244,8 +274,9 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInva
           }
         >();
 
+        const groupKeys = stopGroupKeys(catalog.stops);
         for (const stop of catalog.stops) {
-          const groupKey = getStopGroupKey(stop);
+          const groupKey = groupKeys.get(stop.id)!;
           const existingGroup = groupedStops.get(groupKey);
 
           if (existingGroup) {
@@ -272,6 +303,12 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInva
           .map(([groupKey, group]) => {
             const logicalStopId = buildLogicalStopId(groupKey);
             logicalStopMemberIdsById.set(logicalStopId, group.memberIds);
+            // Preserve saved selections from before the grouping change.
+            if (!groupKey.startsWith("parent:")) {
+              for (const member of group.memberIds) {
+                logicalStopMemberIdsById.set(buildLogicalStopId(member), group.memberIds);
+              }
+            }
 
             const averageLat = average(group.latitudes);
             const averageLon = average(group.longitudes);

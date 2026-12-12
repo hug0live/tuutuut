@@ -23,7 +23,8 @@ export async function httpPassages(
   const line = runtime.lineById.get(route)
   if (!line || !members.length || signal?.aborted) return []
   const parent = stopId.startsWith('stop-group:parent:') ? stopId.slice('stop-group:parent:'.length) : undefined
-  if (!parent && members.length !== 1) return []
+  // A logical stop can contain several platforms without a GTFS parent.
+  // Never invent a StopArea reference for such a group.
   const scope = String(networkId)
   const network = await http.get('networks/' + networkId + '?withDetails=true', scope, 60000, signal)
   if (!object(network) || network.id !== networkId || !text(network.ref) ||
@@ -42,25 +43,39 @@ export async function httpPassages(
   if (!lineId) return []
   const ids = [...new Set([...selectedRoutes, route].map(matchLine).filter((x): x is number => x !== undefined))].sort((a,b) => a-b)
   if (ids.length > 50) return []
-  const ref = parent ? networkRef + ':StopArea:' + parent : networkRef + ':StopPoint:' + members[0]
-  const endpoint = 'stops/' + encodeURIComponent(ref)
+  const relevant = members.filter(point => line.patterns.some(p =>
+    p.directionId === direction && p.stopIds.includes(point)))
+  if (!relevant.length) return []
   const query = new URLSearchParams({ direction: 'departures' })
   for (const n of ids) query.append('lineId', String(n))
-  // The two selected stops share their full board across all selected lines.
-  const [data, alerts] = await Promise.all([
-    http.get(endpoint + '/departures?' + query.toString(), scope, boardCacheMs, signal),
-    http.get(endpoint + '/alerts', scope, boardCacheMs, signal),
-  ])
-  const now = Date.now()
-  if (signal?.aborted || !object(data) || !object(data.stop) ||
-      data.stop.networkId !== networkId || !Array.isArray(data.stop.stopPoints) ||
-      !Array.isArray(data.departures) || !fresh(windowOf(data.at), now, budget) ||
-      !object(alerts) || !Array.isArray(alerts.items) || alerts.items.length ||
-      !fresh(windowOf(alerts.at), now, budget)) return []
-  if (parent ? data.stop.ref !== ref : data.stopPointRef !== ref) return []
-  const station = data.stop
+  // Known stations use one board. Inferred groups query only the physical
+  // platforms that serve the selected line and direction.
+  const targets = parent
+    ? [{ ref: networkRef + ':StopArea:' + parent, points: relevant }]
+    : relevant.map(point => ({ ref: networkRef + ':StopPoint:' + point, points: [point] }))
   const rows: RealtimePassage[] = []
-  for (const point of members) {
+  for (const {ref, points} of targets) {
+    if (signal?.aborted) return []
+    const endpoint = 'stops/' + encodeURIComponent(ref)
+    let data: unknown, alerts: unknown
+    try {
+      [data, alerts] = await Promise.all([
+        http.get(endpoint + '/departures?' + query.toString(), scope, boardCacheMs, signal),
+        http.get(endpoint + '/alerts', scope, boardCacheMs, signal),
+      ])
+    } catch (error) {
+      if (error instanceof Error && /^(HTTP_(401|403|429)|SUSPENDED)$/.test(error.message)) return []
+      continue
+    }
+    const now = Date.now()
+    if (signal?.aborted || !object(data) || !object(data.stop) ||
+        data.stop.networkId !== networkId || !Array.isArray(data.stop.stopPoints) ||
+        !Array.isArray(data.departures) || !fresh(windowOf(data.at), now, budget) ||
+        !object(alerts) || !Array.isArray(alerts.items) || alerts.items.length ||
+        !fresh(windowOf(alerts.at), now, budget)) continue
+    if (parent ? data.stop.ref !== ref : data.stopPointRef !== ref) continue
+    const station = data.stop
+    for (const point of points) {
     const pointRef = networkRef + ':StopPoint:' + point
     if ((station.stopPoints as unknown[]).filter(p => object(p) && p.ref === pointRef).length !== 1) continue
     const patterns = line.patterns.filter(p => p.stopIds.includes(point))
@@ -80,6 +95,7 @@ export async function httpPassages(
           minutesAway: Math.round((Date.parse(f.time) - now) / 60000) })
       }
     }
+  }
   }
   return rows.sort((a,b) => Date.parse(a.expectedAt) - Date.parse(b.expectedAt))
 }
