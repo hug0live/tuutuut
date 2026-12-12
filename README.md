@@ -1,22 +1,22 @@
 # tuutuut
 
-React + Vite + TypeScript web app to track upcoming public transport arrivals in real time.
+React + Vite + TypeScript public transport dashboard. See [engine v2](docs/v2/implementation.md) for the offline acceptance tests and activation requirements.
 
 The app provides a simple interface to quickly inspect a stop and see:
 
 - the lines serving that stop
 - the selected direction
 - upcoming arrivals
-- vehicles currently observed on the route
+- verified vehicle positions when the data contract allows them
 - up to 2 stops tracked in parallel
 
 ## How It Works
 
 The user starts by choosing a city or transport network, then searches for a stop.
 
-Once a stop is selected, the app lets the user choose a direction and one or more lines to display a compact dashboard. The interface combines static network data with real-time data to estimate upcoming arrivals and visualize vehicle positions.
+Once a stop is selected, the app lets the user choose a direction and one or more lines to display a compact dashboard. The dashboard separates scheduled departures, timestamped board forecasts and verified vehicle observations.
 
-Static transport data is bundled with the project. Real-time data is fetched through the shared `bus-tracker.fr` provider.
+Bus Tracker is the only supported live source. Live access is disabled until an authorized interface, reviewed bindings and publication budgets are available. The bundled GTFS calendars have expired as of the December 2026 acceptance run. The Lyon snapshot lacks T1.
 
 ## Supported Cities
 
@@ -26,7 +26,7 @@ The app currently supports:
 - Clermont-Ferrand · T2C
 - Bordeaux · TBM
 
-Each city has its own static catalog and per-city persisted selections. Real-time vehicle positions and waiting-time estimates use the shared `bus-tracker` provider architecture for every supported city.
+Each city has its own static catalog and per-city persisted selections. All networks use the same engine and qualification rules.
 
 ## Data Sources
 
@@ -36,7 +36,7 @@ Bundled catalogs are generated from official GTFS snapshots:
 - `src/t2cBusCatalog.json`
 - `src/tbmBusCatalog.json`
 
-Theoretical schedules are used as fallback waiting times when `bus-tracker` data is missing, stale, or incomplete.
+Scheduled departures are labeled separately and require valid service dates.
 
 Catalog generation scripts live in `scripts/`:
 
@@ -51,6 +51,8 @@ The script reads its GTFS zip from `/tmp` by default, or from the matching envir
 - `TCL_GTFS_ZIP`
 - `T2C_GTFS_ZIP`
 - `TBM_GTFS_ZIP`
+
+An optional trusted SHA-256 digest can be supplied with `TCL_GTFS_SHA256`, `T2C_GTFS_SHA256` or `TBM_GTFS_SHA256`. Verify permissions, coverage, timezone, bindings and revision before publishing a catalog.
 
 ## Run Locally
 
@@ -68,7 +70,7 @@ npm run dev
 
 The app is then usually available at `http://localhost:5173`.
 
-In local development, Vite proxies API calls so the app can query the real-time data source during development.
+The Vite development proxy does not enable live publication.
 
 ## Build
 
@@ -76,6 +78,8 @@ Run regression tests:
 
 ```bash
 npm test
+node --test tests/v2/engine.test.mjs
+node tests/v2/run.mjs
 ```
 
 Create a production build:

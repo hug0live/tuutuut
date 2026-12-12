@@ -1,4 +1,6 @@
-# Recette v2 avant refonte
+# Recette v2
+
+La [mise en œuvre du moteur](implementation.md) décrit le code livré et ses limites. Le [rapport après refonte](resultats-moteur.md) complète le bilan historique. Le protocole et les constats ci-dessous décrivent la référence TDD avant refonte.
 
 - [Spécification historique R1 à R17](specification.md) et [dictionnaire des 54 champs et 36 compléments](dictionnaire.md).
 - [Matrice des 120 scénarios](../../tests/v2/matrice.json) et [provenance des fixtures](../../tests/v2/fixtures/README.md).
