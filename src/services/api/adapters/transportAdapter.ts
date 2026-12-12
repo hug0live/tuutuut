@@ -41,7 +41,7 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
     generation++
     for (const withdraw of withdrawals) withdraw()
     withdrawals.clear()
-  })
+  }, config.networkId)
   const access = config.access ?? networkAccess
   const gps = access?.declaredGps ? access.bindings.find((b) => b.networkId === config.networkId) : undefined
   function enabled(lineId: string) {

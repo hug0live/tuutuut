@@ -3,6 +3,8 @@ export type Stop = {
   name: string;
   lat?: number;
   lon?: number;
+  searchAliases?: string[];
+  searchHint?: string;
 };
 
 export type LineDirection = {

@@ -1,6 +1,9 @@
 import {Rejected, text} from "../../engine/acquisition";
 import type { Line, LineDirection, LineStop, Stop } from "../../domain/types";
 import { normalizeSearchText } from "../../domain/text";
+import membershipSnapshot from "./stationMembership.json";
+type StationMembership = [string,string,number,number];
+const stationMembership = membershipSnapshot as unknown as Record<string,Record<string,StationMembership>>;
 
 export type CatalogStop = {
   parentStation?: string;
@@ -233,7 +236,7 @@ export function truncatePatternAtAnchor(pattern: CatalogPattern, anchorStopIds: 
   return {...pattern,id:pattern.id+'::cut:'+index,stopIds:pattern.stopIds.slice(0,index+1)}
 }
 
-export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInvalidate?: () => void) {
+export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInvalidate?: () => void, networkId?: number) {
   let catalogPromise: Promise<CatalogRuntime> | null = null;
 
   let generation=0
@@ -302,19 +305,54 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInva
             latitudes: number[];
             longitudes: number[];
             memberIds: string[];
+            aliases: Set<string>;
           }
         >();
 
         const legacyKeys = legacyStopGroupKeys(catalog.stops);
-        const groupKeys = stopGroupKeys(catalog.stops, legacyKeys);
+        const previousKeys = stopGroupKeys(catalog.stops, legacyKeys);
+        const groupKeys = new Map(previousKeys);
         const physicalStopParentById = new Map<string,string>();
-        for (const stop of catalog.stops) if (stop.parentStation) physicalStopParentById.set(stop.id,stop.parentStation);
+        const known = new Map<string,StationMembership>();
+        const membership = stationMembership[String(networkId)] ?? {};
+        const byOldGroup = new Map<string,Set<string>>();
+        const byParent = new Map<string,Set<string>>();
+        const stationNames = new Map<string,string>();
+        for (const stop of catalog.stops) {
+          if (stop.parentStation) physicalStopParentById.set(stop.id,stop.parentStation);
+          const entry = Object.hasOwn(membership,stop.id) ? membership[stop.id] : undefined;
+          if (!entry || !nearby(stop,{id:stop.id,name:entry[1],lat:entry[2],lon:entry[3]},150)) continue;
+          known.set(stop.id,entry);
+          const key = "station:" + entry[0];
+          groupKeys.set(stop.id,key);
+          stationNames.set(key,entry[1]);
+          physicalStopParentById.set(stop.id,entry[0]);
+          const old = previousKeys.get(stop.id)!;
+          const matches = byOldGroup.get(old) ?? new Set<string>();
+          matches.add(key);
+          byOldGroup.set(old,matches);
+          if (stop.parentStation) {
+            const parents = byParent.get(stop.parentStation) ?? new Set<string>();
+            parents.add(key);
+            byParent.set(stop.parentStation,parents);
+          }
+        }
+        // Never merge different known station references on the basis of names.
+        for (const stop of catalog.stops) {
+          if (known.has(stop.id)) continue;
+          const matches = byOldGroup.get(previousKeys.get(stop.id)!);
+          const parents = stop.parentStation ? byParent.get(stop.parentStation) : undefined;
+          const key = parents?.size === 1 && (!matches || matches.size===1 && matches.has([...parents][0]!))
+            ? [...parents][0] : !parents && matches?.size===1 ? [...matches][0] : undefined;
+          if (key) groupKeys.set(stop.id,key);
+        }
         for (const stop of catalog.stops) {
           const groupKey = groupKeys.get(stop.id)!;
           const existingGroup = groupedStops.get(groupKey);
 
           if (existingGroup) {
             existingGroup.memberIds.push(stop.id);
+            existingGroup.aliases.add(stop.name);
             if (stop.lat !== null) {
               existingGroup.latitudes.push(stop.lat);
             }
@@ -325,7 +363,8 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInva
           }
 
           groupedStops.set(groupKey, {
-            name: stop.name,
+            name: stationNames.get(groupKey) ?? stop.name,
+            aliases: new Set([stop.name]),
             latitudes: stop.lat !== null ? [stop.lat] : [],
             longitudes: stop.lon !== null ? [stop.lon] : [],
             memberIds: [stop.id]
@@ -337,13 +376,6 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInva
           .map(([groupKey, group]) => {
             const logicalStopId = buildLogicalStopId(groupKey);
             logicalStopMemberIdsById.set(logicalStopId, group.memberIds);
-            // All former parent and platform group IDs remain valid aliases.
-            for (const member of group.memberIds) {
-              logicalStopMemberIdsById.set(buildLogicalStopId(legacyKeys.get(member)!), group.memberIds);
-              if (!physicalStopParentById.has(member)) {
-                logicalStopMemberIdsById.set(buildLogicalStopId(member), group.memberIds);
-              }
-            }
 
             const averageLat = average(group.latitudes);
             const averageLon = average(group.longitudes);
@@ -351,14 +383,62 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInva
             return {
               id: logicalStopId,
               name: group.name,
+              searchAliases: [...group.aliases],
               ...(averageLat !== null ? { lat: averageLat } : {}),
               ...(averageLon !== null ? { lon: averageLon } : {})
             };
           })
           .sort((left, right) => naturalSort(left.name, right.name));
 
+        const oldMembers = new Map<string,string[]>();
+        for (const stop of catalog.stops) {
+          for (const key of new Set([legacyKeys.get(stop.id)!,previousKeys.get(stop.id)!,stop.id,
+            ...(stop.parentStation ? ["parent:"+stop.parentStation] : [])])) {
+            const list = oldMembers.get(key) ?? [];
+            list.push(stop.id);
+            oldMembers.set(key,list);
+          }
+        }
+        for (const [key,members] of oldMembers) {
+          const alias = buildLogicalStopId(key);
+          if (logicalStopMemberIdsById.has(alias)) continue;
+          const groups = new Set(members.map(id=>groupKeys.get(id)!));
+          const target = groups.size===1 ? logicalStopMemberIdsById.get(buildLogicalStopId([...groups][0]!)) : undefined;
+          logicalStopMemberIdsById.set(alias,target ?? members);
+        }
+
+        // Real homonyms remain separate, with line and location details.
+        const names = new Map<string,Stop[]>();
+        for (const stop of stops) {
+          const name = normalizeText(stop.name);
+          const list = names.get(name) ?? [];
+          list.push(stop);
+          names.set(name,list);
+        }
+        const ambiguous = new Set([...names.values()].filter(list=>list.length>1).flat().map(stop=>stop.id));
+        const linesByStop = new Map<string,Set<string>>();
+        const groupByPhysical = new Map<string,string>();
+        for (const stop of stops) if (ambiguous.has(stop.id)) {
+          for (const id of logicalStopMemberIdsById.get(stop.id) ?? []) groupByPhysical.set(id,stop.id);
+        }
+        for (const line of catalog.lines) for (const pattern of line.patterns) for (const id of pattern.stopIds) {
+          const group = groupByPhysical.get(id);
+          if (!group) continue;
+          const labels=linesByStop.get(group) ?? new Set<string>();
+          labels.add(line.shortName);
+          linesByStop.set(group,labels);
+        }
+        const searchableStops: Stop[] = stops.map(stop=>{
+          if (!ambiguous.has(stop.id)) return stop;
+          const labels=[...(linesByStop.get(stop.id) ?? [])].sort(naturalSort);
+          const hint = labels.length ? "Lignes "+labels.join(", ") : "Station distincte";
+          const location = stop.lat !== undefined && stop.lon !== undefined
+            ? " · "+stop.lat.toFixed(4)+", "+stop.lon.toFixed(4) : " · "+stop.id.replace(/^stop-group:/,"");
+          return {...stop,searchHint:hint+location};
+        });
+
         return {
-          stops,
+          stops: searchableStops,
           ...(text(source?.archiveSha256) ? {archiveSha256:source.archiveSha256} : {}),
           lines: catalog.lines,
           stopById: new Map(physicalStops.map((stop) => [stop.id, stop])),
@@ -383,7 +463,7 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInva
     return stops
       .map((stop) => ({
         stop,
-        score: scoreStop(stop, normalizedQuery)
+        score: Math.max(scoreStop(stop, normalizedQuery), ...(stop.searchAliases ?? []).map(name=>scoreStop({...stop,name},normalizedQuery)))
       }))
       .filter(({ score }) => score > 0)
       .sort((left, right) => right.score - left.score || naturalSort(left.stop.name, right.stop.name))
