@@ -67,6 +67,7 @@ export type CatalogRuntime = {
   stopById: Map<string, Stop>;
   lineById: Map<string, CatalogLine>;
   logicalStopMemberIdsById: Map<string, string[]>;
+  physicalStopParentById?: Map<string, string>;
   theoreticalTimetables: TheoreticalTimetables | null;
 };
 
@@ -81,17 +82,17 @@ function naturalSort(left: string, right: string): number {
 // A GTFS parent is authoritative. Where absent, cluster only nearby, same-name
 // platforms. Complete-link distance prevents chains from merging distant stops.
 const MAX_PLATFORM_DISTANCE_METERS = 150;
-function nearby(a: CatalogStop, b: CatalogStop): boolean {
+function nearby(a: CatalogStop, b: CatalogStop, limit = MAX_PLATFORM_DISTANCE_METERS): boolean {
   if (a.lat === null || a.lon === null || b.lat === null || b.lon === null) return false;
   const radians = Math.PI / 180;
   const dLat = (b.lat - a.lat) * radians;
   const dLon = (b.lon - a.lon) * radians;
   const h = Math.sin(dLat / 2) ** 2 +
     Math.cos(a.lat * radians) * Math.cos(b.lat * radians) * Math.sin(dLon / 2) ** 2;
-  return 6371000 * 2 * Math.asin(Math.sqrt(Math.min(1, h))) <= MAX_PLATFORM_DISTANCE_METERS;
+  return 6371000 * 2 * Math.asin(Math.sqrt(Math.min(1, h))) <= limit;
 }
 
-function stopGroupKeys(stops: CatalogStop[]): Map<string, string> {
+function legacyStopGroupKeys(stops: CatalogStop[]): Map<string, string> {
   const keys = new Map<string, string>();
   const orphans = new Map<string, CatalogStop[][]>();
   for (const stop of [...stops].sort((a, b) => a.id.localeCompare(b.id))) {
@@ -108,6 +109,36 @@ function stopGroupKeys(stops: CatalogStop[]): Map<string, string> {
     else groups.push(group);
     orphans.set(name, groups);
     keys.set(stop.id, group[0]!.id);
+  }
+  return keys;
+}
+
+// Preserve existing groups as units; then merge same-name groups across
+// missing or distinct parents when every pair of platforms is within 250 m.
+// A large station can span several streets; proximity chains are not enough.
+function stopGroupKeys(stops: CatalogStop[], legacy: Map<string, string>): Map<string, string> {
+  const units = new Map<string, CatalogStop[]>();
+  for (const stop of stops) {
+    const key = legacy.get(stop.id)!;
+    const unit = units.get(key) ?? [];
+    unit.push(stop);
+    units.set(key, unit);
+  }
+  const keys = new Map<string, string>();
+  const byName = new Map<string, { key: string; members: CatalogStop[] }[]>();
+  const sorted = [...units.entries()].sort(([a],[b]) =>
+    Number(b.startsWith("parent:")) - Number(a.startsWith("parent:")) || a.localeCompare(b));
+  for (const [key, members] of sorted) {
+    const names = new Set(members.map(s => normalizeText(s.name).replace(/\s+/g," ").trim()));
+    const name = names.size === 1 ? [...names][0]! : "";
+    const groups = byName.get(name) ?? [];
+    const matches = name ? groups.filter(g =>
+      g.members.every(a => members.every(b => nearby(a,b,250)))) : [];
+    const group = matches.length === 1 ? matches[0]! : {key,members:[] as CatalogStop[]};
+    group.members.push(...members);
+    if (matches.length !== 1) groups.push(group);
+    byName.set(name, groups);
+    for (const member of members) keys.set(member.id,group.key);
   }
   return keys;
 }
@@ -274,7 +305,10 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInva
           }
         >();
 
-        const groupKeys = stopGroupKeys(catalog.stops);
+        const legacyKeys = legacyStopGroupKeys(catalog.stops);
+        const groupKeys = stopGroupKeys(catalog.stops, legacyKeys);
+        const physicalStopParentById = new Map<string,string>();
+        for (const stop of catalog.stops) if (stop.parentStation) physicalStopParentById.set(stop.id,stop.parentStation);
         for (const stop of catalog.stops) {
           const groupKey = groupKeys.get(stop.id)!;
           const existingGroup = groupedStops.get(groupKey);
@@ -303,9 +337,10 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInva
           .map(([groupKey, group]) => {
             const logicalStopId = buildLogicalStopId(groupKey);
             logicalStopMemberIdsById.set(logicalStopId, group.memberIds);
-            // Preserve saved selections from before the grouping change.
-            if (!groupKey.startsWith("parent:")) {
-              for (const member of group.memberIds) {
+            // All former parent and platform group IDs remain valid aliases.
+            for (const member of group.memberIds) {
+              logicalStopMemberIdsById.set(buildLogicalStopId(legacyKeys.get(member)!), group.memberIds);
+              if (!physicalStopParentById.has(member)) {
                 logicalStopMemberIdsById.set(buildLogicalStopId(member), group.memberIds);
               }
             }
@@ -329,6 +364,7 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInva
           stopById: new Map(physicalStops.map((stop) => [stop.id, stop])),
           lineById: new Map(catalog.lines.map((line) => [line.id, line])),
           logicalStopMemberIdsById,
+          physicalStopParentById,
           theoreticalTimetables: catalog.theoreticalTimetables ?? null
         };
       })

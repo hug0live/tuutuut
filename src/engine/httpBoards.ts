@@ -22,9 +22,9 @@ export async function httpPassages(
   const members = runtime.logicalStopMemberIdsById.get(stopId) ?? [stopId]
   const line = runtime.lineById.get(route)
   if (!line || !members.length || signal?.aborted) return []
-  const parent = stopId.startsWith('stop-group:parent:') ? stopId.slice('stop-group:parent:'.length) : undefined
-  // A logical stop can contain several platforms without a GTFS parent.
-  // Never invent a StopArea reference for such a group.
+  // A logical search result can combine distinct physical stations.
+  // Use only known parent references, not the logical group's display ID.
+  const legacyParent = stopId.startsWith('stop-group:parent:') ? stopId.slice('stop-group:parent:'.length) : undefined
   const scope = String(networkId)
   const network = await http.get('networks/' + networkId + '?withDetails=true', scope, 60000, signal)
   if (!object(network) || network.id !== networkId || !text(network.ref) ||
@@ -50,11 +50,18 @@ export async function httpPassages(
   for (const n of ids) query.append('lineId', String(n))
   // Known stations use one board. Inferred groups query only the physical
   // platforms that serve the selected line and direction.
-  const targets = parent
-    ? [{ ref: networkRef + ':StopArea:' + parent, points: relevant }]
-    : relevant.map(point => ({ ref: networkRef + ':StopPoint:' + point, points: [point] }))
+  const targetMap = new Map<string,{ref:string;points:string[];area:boolean}>()
+  for (const point of relevant) {
+    const parent = runtime.physicalStopParentById
+      ? runtime.physicalStopParentById.get(point) : legacyParent
+    const ref = parent ? networkRef+':StopArea:'+parent : networkRef+':StopPoint:'+point
+    const target = targetMap.get(ref) ?? {ref,points:[],area:!!parent}
+    target.points.push(point)
+    targetMap.set(ref,target)
+  }
+  const targets = [...targetMap.values()]
   const rows: RealtimePassage[] = []
-  for (const {ref, points} of targets) {
+  for (const {ref, points, area} of targets) {
     if (signal?.aborted) return []
     const endpoint = 'stops/' + encodeURIComponent(ref)
     let data: unknown, alerts: unknown
@@ -73,7 +80,7 @@ export async function httpPassages(
         !Array.isArray(data.departures) || !fresh(windowOf(data.at), now, budget) ||
         !object(alerts) || !Array.isArray(alerts.items) || alerts.items.length ||
         !fresh(windowOf(alerts.at), now, budget)) continue
-    if (parent ? data.stop.ref !== ref : data.stopPointRef !== ref) continue
+    if (area ? data.stop.ref !== ref : data.stopPointRef !== ref) continue
     const station = data.stop
     for (const point of points) {
     const pointRef = networkRef + ':StopPoint:' + point
