@@ -8,6 +8,7 @@ export async function engine(mutation, dev = false) {
     stdin: { contents: [
       'export * from "./src/engine/lifecycle"',
       'export * from "./src/engine/devBoardSocket"',
+      'export * from "./src/engine/btBoard"',
       'export * from "./src/engine/provider"',
       'export * from "./src/engine/forecasts"',
       'export * from "./src/engine/schedule"',
