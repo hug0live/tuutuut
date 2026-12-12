@@ -279,6 +279,14 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
   const isNextArrivalRealtime = nextArrival?.sourceType === "REALTIME";
   const isFollowingArrivalRealtime = followingArrival?.sourceType === "REALTIME";
   const showMobileDiagram = !(state.loading && state.lines.length === 0) && !(state.error && state.lines.length === 0);
+  // One stop on the diagram alone does not establish a departure terminus.
+  const upcoming = reconcilePassages(state.passages, nowMs);
+  const nextByLine = selection.lines.map(({line,direction}) => upcoming.find(p =>
+    p.lineId === line.id && p.directionId === direction.id));
+  const departureTerminus = displayedCanonicalStops.length <= 1 && nextByLine.length > 0 &&
+    nextByLine.every(p => p?.origin === true);
+  const terminusPositionLabel = nextByLine.some(p => p?.sourceJourney)
+    ? 'Position du véhicule indisponible' : 'Véhicule non localisé';
 
   let diagramContent: JSX.Element;
 
@@ -303,7 +311,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
         <header className="line-diagram__header">
           <div className="line-diagram__title-group">
             <div className="combined-diagram__badge-list">
-              {displayedCanonicalStops.length>0 && lineBadges.map((badge) => (
+              {(departureTerminus || displayedCanonicalStops.length>0) && lineBadges.map((badge) => (
                 <span
                   key={badge.key}
                   className="line-badge"
@@ -332,7 +340,10 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           <div className="inline-warning">{state.error}</div>
         ) : null}
 
-        {!displayedCanonicalStops.length ? <p>Itinéraire commun non établi.</p> : <div className="line-diagram__svg-frame">
+        {departureTerminus ? <div className="line-diagram__svg-frame">
+          <p><strong>Terminus de départ</strong></p>
+          <p className="update-caption">{terminusPositionLabel}</p>
+        </div> : displayedCanonicalStops.length < 2 ? <p>Itinéraire en amont non établi.</p> : <div className="line-diagram__svg-frame">
           <svg className="line-diagram__svg" style={displayedCanonicalStops.length <= 4 ? { minWidth: "100%" } : undefined} viewBox={`0 0 ${projection.width} ${projection.height}`} role="img">
             <title>{`Schéma fusionné pour ${selection.stop.name} vers ${selection.directionName}`}</title>
             <desc>{`Schéma des arrêts du réseau ${selectedCity?.networkLabel}.`}</desc>
@@ -470,7 +481,12 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
           </section>
         </div>
 
-        {showMobileDiagram && displayedCanonicalStops.length>0 ? (
+        {showMobileDiagram && departureTerminus ? (
+          <div className="mobile-arrivals-card__diagram">
+            <p><strong>Terminus de départ</strong></p>
+            <p className="update-caption">{terminusPositionLabel}</p>
+          </div>
+        ) : showMobileDiagram && displayedCanonicalStops.length>1 ? (
           <div className="mobile-arrivals-card__diagram">
             <p className="update-caption">Position des véhicules{displayedCanonicalStops.length > 4 ? " · faites défiler le schéma →" : ""}</p>
             {positionedVehicles.length === 0 ? <p className="update-caption">Aucune position vérifiée.</p> : null}
@@ -522,7 +538,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
                 </svg>
             </div>
           </div>
-        ) : null}
+        ) : showMobileDiagram ? <p className="update-caption">Itinéraire en amont non établi.</p> : null}
       </article>
 
       {diagramContent}

@@ -108,6 +108,8 @@ export function schedule(
         complete = false
         continue
       }
+      const approaches = line?.patterns.filter(p => p.directionId === directionId && p.stopIds.includes(physical)) ?? []
+      const origin = approaches.length > 0 && approaches.every(p => p.stopIds[0] === physical && p.stopIds.lastIndexOf(physical) === 0)
       const key = [lineId, directionId, physical].join('|')
       const entries = t.events?.[key]
       const times = entries
@@ -160,6 +162,7 @@ export function schedule(
             directionId,
             stopId: stop,
             physicalStopId: physical,
+            ...(origin ? {origin: true} : {}),
             expectedAt: new Date(time).toISOString(),
             minutesAway: Math.round((time - now) / 60000),
             status: 'SCHEDULED',

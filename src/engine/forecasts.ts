@@ -15,6 +15,7 @@ export const eventTime = (call: Json, mode: Mode) =>
 export type Forecast = {
   time: string
   plannedTime: string | null
+  origin?: boolean
   marker: string | null
   stopRef: string
   source: 'BT' | 'PLANNED'
@@ -53,7 +54,7 @@ export function departures(
       : ['anonymous', row.destination, row.aimedTime ?? row.expectedTime]
     const id = JSON.stringify(key)
     const signature = JSON.stringify([row.destination, row.stopOrder, row.expectedTime, row.aimedTime,
-      row.tracked === true, row.realtime === true, permitted(row, 'departure')])
+      row.tracked === true, row.realtime === true, row.origin, permitted(row, 'departure')])
     const existing = groups.get(id)
     if (!existing) groups.set(id, { row, signature, conflict: false })
     else if (existing.signature !== signature) existing.conflict = true
@@ -70,6 +71,7 @@ export function departures(
       {
         time,
         plannedTime,
+        ...(typeof row.origin === 'boolean' ? { origin: row.origin } : {}),
         stopRef,
         lineId,
         source: realtime ? 'BT' : 'PLANNED',

@@ -80,6 +80,7 @@ export type RealtimePassage = {
   plannedAt?: string;
   physicalStopId?: string;
   scheduleMatchUnique?: boolean;
+  origin?: boolean;
   sourceType?: "REALTIME" | "THEORETICAL" | "BOARD";
   sourceJourney?: { marker: string; networkId: number; lineId: number; networkRef: string; stopRef: string };
 };
