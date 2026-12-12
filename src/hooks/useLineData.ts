@@ -115,13 +115,16 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
       }
       if (result.passages.length && !last.current?.vehicles.length) commit({ ...result })
       try {
-        result.vehicles = await adapter.getRealtimeVehicles(line.id, direction.id, stop, signal, gps.current)
-        if (adapter.source.realtime) result.updatedAt = new Date().toISOString()
-        else result.error = 'Suivi direct non disponible'
+        result.vehicles = await adapter.getRealtimeVehicles(line.id, direction.id, stop, signal, gps.current, result.passages)
+        if (result.vehicles.length) result.updatedAt = new Date().toISOString()
+        else if (!result.passages.some(p => p.sourceType === 'BOARD')) result.error = 'Aucune donnée temps réel disponible'
       } catch (error) {
         result.error = reason(error)
       }
       if (signal.aborted) return
+      const latestBoard = result.passages.filter(p => p.sourceType === 'BOARD' && p.publishedAt && (p.expiresAt ?? 0) > Date.now())
+        .map(p => p.publishedAt!).sort().at(-1)
+      if (!result.updatedAt && latestBoard) result.updatedAt = latestBoard
       const coverage = (result.passages as { coverage?: Coverage }).coverage
       if (coverage === 'EXPIRED')
         result.error = [result.error, 'Calendrier expiré'].filter(Boolean).join(' · ')

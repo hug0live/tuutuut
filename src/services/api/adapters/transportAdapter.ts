@@ -53,7 +53,7 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
     (import.meta.env.DEV && import.meta.env.VITE_BT_DEV_GPS === true && !import.meta.env.VITE_BT_DEV_BOARDS)
   )
   return {
-    source: { ...config.source, realtime: access?.declaredGps ? !!gps : !!access },
+    source: { ...config.source, realtime: httpBoards || (access?.declaredGps ? !!gps : !!access) },
     async watchBoard(route, stop, direction, notify, signal) {
       if (
         httpBoards || !import.meta.env.DEV ||
@@ -83,6 +83,11 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
     searchStops: catalog.searchCatalogStops,
     getLinesByStop: catalog.getCatalogLinesByStop,
     async getLineStops(lineId, directionId, anchorStopId) {
+      if (httpBoards && directionId && anchorStopId) {
+        const runtime = await catalog.loadCatalog()
+        const { approach } = await import('../../../engine/devGps')
+        return approach(runtime, lineId, directionId, anchorStopId)
+      }
       if (enabled(lineId) && directionId && anchorStopId) {
         const runtime = await catalog.loadCatalog()
         if (runtime.archiveSha256 === gps?.revision) {
@@ -92,9 +97,17 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
       }
       return catalog.getCatalogLineStops(lineId, directionId, anchorStopId)
     },
-    async getRealtimeVehicles(lineId, directionId, anchorStopId, signal, scope) {
+    async getRealtimeVehicles(lineId, directionId, anchorStopId, signal, scope, passages = []) {
       const runtime = await catalog.loadCatalog()
       if (!runtime.lineById.has(lineId)) return []
+      if (httpBoards && directionId && anchorStopId && scope && !enabled(lineId)) {
+        const token = generation
+        const { approach } = await import('../../../engine/devGps')
+        const { pollStopGps } = await import('../../../engine/httpGps')
+        const rows = await pollStopGps(runtime, approach(runtime, lineId, directionId, anchorStopId), passages, scope, signal)
+        if (generation !== token || signal?.aborted) throw new Error('Contexte périmé')
+        return rows
+      }
       if (access?.declaredGps) {
         if (!gps || !enabled(lineId) || !directionId || !anchorStopId || !scope)
           throw new Error('Suivi direct non disponible')

@@ -116,8 +116,13 @@ function getVisibleStopLabelIds(
 function buildCanonicalStops(lines: LoadedLine[]): LineStop[] {
   const stops = lines[0]?.lineStops ?? [];
   if (new Set(stops.map(stop => stop.stopId)).size !== stops.length) return [];
-  return lines.every(({ lineStops }) => lineStops.length === stops.length &&
-    lineStops.every((stop,i) => stop.stopId === stops[i]?.stopId)) ? stops : [];
+  const common: LineStop[] = [];
+  for (const stop of [...stops].reverse()) {
+    if (!lines.every(({lineStops}) => lineStops[lineStops.length-1-common.length]?.stopId === stop.stopId)) break;
+    if (common.some(s=>s.stopId === stop.stopId)) break;
+    common.push(stop);
+  }
+  return common.reverse().map((stop,i)=>({...stop, sequence:i+1,distanceFromStart:i}));
 }
 
 function toEstimatedArrival(passage: RealtimePassage, nowMs: number): EstimatedArrival | null {

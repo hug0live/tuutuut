@@ -78,6 +78,7 @@ export type RealtimePassage = {
   destination?: string;
   publishedAt?: string;
   sourceType?: "REALTIME" | "THEORETICAL" | "BOARD";
+  sourceJourney?: { marker: string; networkId: number; lineId: number; networkRef: string; stopRef: string };
 };
 
 export type DataSourceMode = "tcl" | "t2c" | "tbm";
