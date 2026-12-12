@@ -16,6 +16,18 @@ const local = new Intl.DateTimeFormat('sv-SE', {
 })
 const hour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' })
 export const dateKey = (t: number) => local.format(t).replaceAll('-', '')
+
+// Service dates are not civil dates of the individual calls. A trip from
+// yesterday can legally continue after midnight (GTFS times >= 24:00).
+export function serviceDayBase(serviceDate: string, now: number): Date | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate)) return
+  const base = new Date(serviceDate+'T12:00:00Z')
+  if (!Number.isFinite(+base) || base.toISOString().slice(0,10)!==serviceDate) return
+  const today = dateKey(now)
+  const yesterday = dateKey(noon(today)-dayMs)
+  const service = dateKey(+base)
+  return service===today || service===yesterday ? base : undefined
+}
 function noon(day: string) {
   return Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6), 12)
 }

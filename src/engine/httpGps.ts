@@ -2,7 +2,7 @@ import { id, finite, object, text, Requests, Rejected } from './acquisition'
 import { DeclaredGps } from './devGps'
 import { fresh, windowOf, instant, project, diagnosticPath, type XY } from './motion'
 import { permitted } from './forecasts'
-import { dateKey } from './schedule'
+import { active, buildDateFromSeconds, dateKey, invalidTrips, serviceDayBase } from './schedule'
 import type { CatalogRuntime } from '../services/api/catalogRuntime'
 import type { LineStop, RealtimePassage, VehiclePosition } from '../domain/types'
 
@@ -25,6 +25,28 @@ function coordinates(value: unknown): XY[] {
   return diagnosticPath({ paths: value })
 }
 
+// Accept yesterday's service only with an exact active GTFS occurrence at
+// the selected platform. Do not equate the service date to the current date.
+function serviceMatches(runtime: CatalogRuntime, passage: RealtimePassage, raw: Record<string,unknown>, call: Record<string,unknown>, now: number) {
+  if (!text(raw.serviceDate)) return false
+  const base = serviceDayBase(raw.serviceDate,now)
+  if (!base) return false
+  const day = dateKey(+base)
+  if (day===dateKey(now)) return true
+  const t = runtime.theoreticalTimetables
+  if (!t?.events || !passage.directionId || !passage.physicalStopId ||
+      !text(raw.journeyRef) || !passage.plannedAt ||
+      instant(call.aimedTime)!==instant(passage.plannedAt)) return false
+  const journey = raw.journeyRef
+  const key = [passage.lineId,passage.directionId,passage.physicalStopId].join('|')
+  const rows = (t.events[key] ?? []).filter(([service,trip,sequence,dep]) =>
+    (journey===trip || journey.endsWith(':ServiceJourney:'+trip)) &&
+    sequence===call.stopOrder && dep!==null && dep>=86400 &&
+    !invalidTrips(t).has(trip) && active(t,service,day) &&
+    +buildDateFromSeconds(base,dep)===instant(call.aimedTime))
+  return rows.length===1
+}
+
 // Narrow the GTFS variants using the actual course's remaining stop sequence.
 // A common prefix before the selected stop is not assumed to be the actual course.
 function courseApproaches(runtime: CatalogRuntime, passage: RealtimePassage, raw: unknown, now: number): LineStop[][] {
@@ -33,7 +55,7 @@ function courseApproaches(runtime: CatalogRuntime, passage: RealtimePassage, raw
       raw.networkId !== src.networkId || raw.lineId !== src.lineId ||
       (raw.networkRef !== undefined && raw.networkRef !== src.networkRef) ||
       !text(raw.journeyRef) || !text(raw.pathRef) || !text(raw.serviceDate) ||
-      raw.serviceDate.replaceAll('-', '') !== dateKey(now) ||
+      !serviceDayBase(raw.serviceDate,now) ||
       !['INBOUND','OUTBOUND'].includes(String(raw.direction)) ||
       raw.destination !== passage.destination || raw.cancelled || raw.alertConflict ||
       raw.partial || raw.delta || !Array.isArray(raw.calls) || !raw.calls.length) return []
@@ -54,7 +76,7 @@ function courseApproaches(runtime: CatalogRuntime, passage: RealtimePassage, raw
   }
   if (refs.filter(r => r === target).length !== 1) return []
   const call = raw.calls[refs.indexOf(target)]
-  if (!object(call) || !permitted(call, 'departure') ||
+  if (!object(call) || !permitted(call, 'departure') || !serviceMatches(runtime,passage,raw,call,now) ||
       !(instant(call.expectedTime) > now) ||
       (passage.plannedAt && instant(call.aimedTime) !== instant(passage.plannedAt))) return []
   const patterns = runtime.lineById.get(passage.lineId)?.patterns.filter(p =>
@@ -91,7 +113,7 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
       raw.lineId !== src.lineId || (raw.networkRef !== undefined && raw.networkRef !== src.networkRef) ||
       !object(raw.vehicle) || !id(raw.vehicle.id) || raw.hasRealVehicle === false ||
       !text(raw.journeyRef) || !text(raw.pathRef) || !text(raw.serviceDate) ||
-      raw.serviceDate.replaceAll('-', '') !== dateKey(now) ||
+      !serviceDayBase(raw.serviceDate,now) ||
       !['INBOUND','OUTBOUND'].includes(String(raw.direction)) ||
       raw.destination !== passage.destination || raw.cancelled || raw.alertConflict ||
       raw.partial || raw.delta || !Array.isArray(raw.calls) || !raw.calls.length || !object(raw.position)) return
@@ -116,7 +138,7 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   const target = stops.at(-1)?.stopId
   if (!target || src.stopRef !== prefix + target || refs.filter(r => r === target).length !== 1) return
   const targetCall = calls[refs.indexOf(target)]
-  if (!object(targetCall) || !permitted(targetCall, 'departure')) return
+  if (!object(targetCall) || !permitted(targetCall, 'departure') || !serviceMatches(runtime,passage,raw,targetCall,now)) return
   const expected = instant(targetCall.expectedTime)
   if (!(expected > now)) return
   const nextId = refs[0]!
@@ -133,8 +155,21 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   function along(q: XY, radius: number) {
     const [x,y] = metric(q)
     const hits = project(shape,x,y,radius)
-    if (!hits.length || hits.at(-1)!.s-hits[0]!.s>40) return undefined
-    return hits.reduce((a,b)=>a.distance<=b.distance?a:b).s
+    if (!hits.length) return undefined
+    // Adjacent segments in the same radius are one continuous projection
+    // region, not competing hypotheses. Reject separated possible branches.
+    const groups: (typeof hits)[] = []
+    for (const hit of hits) {
+      const group = groups.at(-1)
+      const last = group?.at(-1)
+      const join = last && hit.index===last.index+1 &&
+        Math.hypot(shape[hit.index]![0]-x,shape[hit.index]![1]-y)<=radius
+      if (group && join) group.push(hit)
+      else groups.push([hit])
+    }
+    const minima = groups.map(group=>group.reduce((a,b)=>a.distance<=b.distance?a:b))
+    if (minima.at(-1)!.s-minima[0]!.s>40) return undefined
+    return minima.reduce((a,b)=>a.distance<=b.distance?a:b).s
   }
   function stopDistance(stopId: string) {
     const stop = runtime.stopById.get(stopId)
@@ -143,9 +178,10 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   const s = along(pos,25), a = stopDistance(previous.stopId), b = stopDistance(nextId), end = stopDistance(target)
   if (s === undefined || a === undefined || b === undefined || end === undefined ||
       !(a < s && s < b && b <= end)) return
-  // The actual path must also support the chosen upstream sequence, in order.
+  // Only the occupied segment and remaining approach need to lie on the
+  // published shape. Already passed stops may have different platform geometry.
   let last = -Infinity
-  for (const stop of stops) {
+  for (const stop of stops.slice(next-1)) {
     const at = stopDistance(stop.stopId)
     if (at === undefined || at <= last) return
     last = at

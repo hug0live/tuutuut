@@ -2,7 +2,7 @@ import { finite, object, text, Rejected, Requests, type Candidate } from './acqu
 import { Feed, type Binding } from './bindings'
 import { permitted } from './forecasts'
 import { fresh, instant, project, windowOf, type XY } from './motion'
-import { active, buildDateFromSeconds, dateKey, invalidTrips } from './schedule'
+import { active, buildDateFromSeconds, dateKey, invalidTrips, serviceDayBase } from './schedule'
 import type { CatalogRuntime } from '../services/api/catalogRuntime'
 import type { LineStop, VehiclePosition } from '../domain/types'
 import archive from './tbmGps.json'
@@ -87,7 +87,7 @@ export function observation(
     d.vehicle.id !== Number(row.vehicleId) ||
     d.vehicle.type !== link.mode ||
     !text(d.serviceDate) ||
-    d.serviceDate.replaceAll('-', '') !== dateKey(now) ||
+    !serviceDayBase(d.serviceDate,now) ||
     !/^\d{4}-\d{2}-\d{2}$/.test(d.serviceDate) ||
     !text(d.journeyRef) ||
     !text(d.destination) ||
@@ -109,7 +109,6 @@ export function observation(
     p.atStop !== false ||
     !window ||
     !fresh(window, now, budget) ||
-    dateKey(window[0]) !== dateKey(now) ||
     !finite(p.latitude) ||
     !finite(p.longitude) ||
     Math.abs(p.latitude) > 90 ||
@@ -147,7 +146,7 @@ export function observation(
       )
   )
     return
-  const base = new Date(now)
+  const base = serviceDayBase(d.serviceDate,now)!
   let expected = 0
   for (const [i, call] of d.calls.entries()) {
     const stop = shape.stops[shape.stops.length - d.calls.length + i]
@@ -171,7 +170,7 @@ export function observation(
     const seconds = dep ?? arr
     if (
       seconds === null ||
-      !active(t, service, dateKey(now)) ||
+      !active(t, service, dateKey(+base)) ||
       +buildDateFromSeconds(base, seconds) !== instant(call.aimedTime)
     )
       return
