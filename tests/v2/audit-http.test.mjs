@@ -173,3 +173,27 @@ test('T1 Perrache: a platform change after the target does not invalidate two GP
   assert.equal(rejected.length,0)
  }
 })
+test('Stalingrad: the first trip starts at Le Haillan and must not hide tram 2517 before Pin Galant',async ctx=>{
+ const clock=Date.now,fetch=globalThis.fetch
+ ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
+ const {samples,path,line,stops,timetable,at}=JSON.parse(readFileSync('tests/v2/fixtures/tbm-stalingrad-20261215.json'))
+ const rt={lineById:new Map([[line.id,line]]),stopById:new Map(stops.map(s=>[s.id,s])),theoreticalTimetables:timetable}
+ const lib=await production(),scope={}
+ let rows
+ for(const pair of [samples.slice(0,2),samples.slice(2)]){
+  Date.now=()=>pair[1].received
+  globalThis.fetch=async url=>Response.json(url.endsWith('/paths')?path:
+    pair.find(x=>decodeURIComponent(url).endsWith(x.detail.id)).detail)
+  const passages=pair.map(({board})=>({sourceType:'BOARD',lineId:line.id,physicalStopId:'3711',directionId:'1',
+    destination:board.destination,expectedAt:board.expectedTime,plannedAt:board.aimedTime,
+    expiresAt:Math.min(Date.parse(at)+60000,Date.parse(board.expectedTime)),
+    sourceJourney:{marker:board.journeyId,lineId:board.lineId,networkId:board.lineNetworkId,
+     networkRef:'TBM',stopRef:board.stopRef}}))
+  rows=await lib.pollStopGps(rt,[],passages,scope)
+ }
+ const vehicle=rows.find(v=>v.vehicleId===String(samples[1].detail.vehicle.id))
+ assert.ok(vehicle)
+ const route=rows.courseRoutes.find(r=>r.passage.sourceJourney.marker===samples[0].detail.id).stops
+ assert.equal(route[0].stopId,'7337')
+ assert.ok(lib.isVehicleVisible(vehicle,new Set(route.map(s=>s.stopId)),'3711',Date.now()))
+})

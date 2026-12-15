@@ -1,3 +1,4 @@
+import { addScheduledApproaches } from './scheduledApproach'
 import { reconcilePassages } from '../domain/reconcilePassages'
 import { transitMode } from './bindings'
 import { trackerApi, id, finite, object, text, Requests, Rejected } from './acquisition'
@@ -112,6 +113,19 @@ function courseApproaches(runtime: CatalogRuntime, passage: RealtimePassage, raw
       sequence: i+1, distanceFromStart: i,
     }))
     unique.set(JSON.stringify(ids), stops)
+  }
+  if (unique.size > 1) {
+    // Remaining calls alone cannot distinguish a short working from a full
+    // trip. Use the already verified GTFS journey only if its complete
+    // approach is one of the candidates supported by Bus Tracker.
+    const prefix = src.networkRef + ':ServiceJourney:'
+    const tripId = raw.journeyRef.startsWith(prefix) ? raw.journeyRef.slice(prefix.length) : raw.journeyRef
+    const scheduled = { ...passage, tripId, stopSequence: Number(call.stopOrder) }
+    delete scheduled.approachStops
+    addScheduledApproaches(runtime, [scheduled])
+    const ids = (scheduled as RealtimePassage).approachStops?.map(s => s.stopId)
+    const exact = ids && unique.get(JSON.stringify(ids))
+    if (exact) return [exact]
   }
   return [...unique.values()]
 }
