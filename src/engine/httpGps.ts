@@ -83,9 +83,23 @@ function courseApproaches(runtime: CatalogRuntime, passage: RealtimePassage, raw
   if (!object(call) || !permitted(call, 'departure') || !serviceMatches(runtime,passage,raw,call,now) ||
       !(instant(call.expectedTime) > now) ||
       (passage.plannedAt && instant(call.aimedTime) !== instant(passage.plannedAt))) return []
-  const patterns = runtime.lineById.get(passage.lineId)?.patterns.filter(p =>
-    p.headsign === raw.destination && p.stopIds.length >= refs.length &&
-    refs.every((ref, i) => p.stopIds[p.stopIds.length-refs.length+i] === ref)) ?? []
+  const variants = runtime.lineById.get(passage.lineId)?.patterns.filter(p =>
+    p.headsign === raw.destination && p.stopIds.length >= refs.length) ?? []
+  let patterns = variants.filter(p =>
+    refs.every((ref, i) => p.stopIds[p.stopIds.length-refs.length+i] === ref))
+  if (!patterns.length) {
+    // A platform substitution downstream of the selected stop cannot change
+    // the approach. Require the exact GTFS trip and orders through the target.
+    const approach = refs.slice(0, refs.indexOf(target)+1)
+    const calls = raw.calls
+    const events = runtime.theoreticalTimetables?.events
+    const confirmed = approach.every((ref,i) =>
+      events?.[[passage.lineId,passage.directionId,ref].join('|')]?.some(([,trip,order]) =>
+        (raw.journeyRef === trip || raw.journeyRef === src.networkRef+':ServiceJourney:'+trip) &&
+        order === calls[i].stopOrder))
+    if (confirmed) patterns = variants.filter(p =>
+      approach.every((ref,i) => p.stopIds[p.stopIds.length-refs.length+i] === ref))
+  }
   if (!patterns.length || patterns.some(p => p.directionId !== passage.directionId)) return []
   const unique = new Map<string, LineStop[]>()
   for (const pattern of patterns) {

@@ -140,3 +140,36 @@ test('Retry-After HTTP date blocks only the matching network and path, then retu
  assert.equal((await get('4')).id,first.id)
  assert.equal(calls,3)
 })
+test('T1 Perrache: a platform change after the target does not invalidate two GPS fixes',async ctx=>{
+ const clock=Date.now,fetch=globalThis.fetch
+ ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
+ // Production relay, 15 Dec 2026. GTFS subset retains the complete trip.
+ const {samples,path,line,stops,timetable}=JSON.parse(readFileSync('tests/v2/fixtures/tcl-perrache-20261215.json'))
+ const rt={lineById:new Map([[line.id,line]]),stopById:new Map(stops.map(s=>[s.id,s])),theoreticalTimetables:timetable}
+ const run=async mutate=>{
+  const lib=await production(),scope={}
+  let rows
+  for(const {received,board,at,detail} of samples){
+   Date.now=()=>received
+   const raw=structuredClone(detail)
+   mutate?.(raw)
+   globalThis.fetch=async url=>Response.json(url.endsWith('/paths')?path:raw)
+   const passage={sourceType:'BOARD',lineId:line.id,physicalStopId:'32103',directionId:'0',
+    destination:board.destination,expectedAt:board.expectedTime,plannedAt:board.aimedTime,
+    expiresAt:Math.min(Date.parse(at)+60000,Date.parse(board.expectedTime)),
+    sourceJourney:{marker:board.journeyId,lineId:board.lineId,networkId:board.lineNetworkId,
+     networkRef:'TCL',stopRef:board.stopRef}}
+   rows=await lib.pollStopGps(rt,[],[passage],scope)
+   if(received===samples[0].received) assert.equal(rows.length,0)
+  }
+  return rows
+ }
+ const rows=await run()
+ assert.equal(rows.length,1)
+ assert.equal(rows[0].vehicleId,String(samples[1].detail.vehicle.id))
+ assert.ok(api.isVehicleVisible(rows[0],new Set(rows.courseRoutes[0].stops.map(s=>s.stopId)),'32103',Date.now()))
+ for(const index of [0,1,2]){
+  const rejected=await run(d=>{d.calls[index].stopRef=d.calls[11].stopRef})
+  assert.equal(rejected.length,0)
+ }
+})
