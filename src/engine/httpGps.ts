@@ -1,6 +1,6 @@
 import { reconcilePassages } from '../domain/reconcilePassages'
 import { transitMode } from './bindings'
-import { id, finite, object, text, Requests, Rejected } from './acquisition'
+import { trackerApi, id, finite, object, text, Requests, Rejected } from './acquisition'
 import { DeclaredGps, positionDeadline } from './devGps'
 import { fresh, windowOf, instant, project, diagnosticPath, type XY } from './motion'
 import { permitted } from './forecasts'
@@ -8,7 +8,7 @@ import { active, buildDateFromSeconds, dateKey, invalidTrips, serviceDayBase } f
 import type { CatalogRuntime } from '../services/api/catalogRuntime'
 import type { LineStop, RealtimePassage, VehiclePosition } from '../domain/types'
 
-const http = new Requests(import.meta.env.PROD ? '/api/bus-tracker' : 'https://bus-tracker.fr/api')
+const http = new Requests(trackerApi)
 const budget = 60000
 const sessions = new WeakMap<object, { runtime: CatalogRuntime; history: DeclaredGps }>()
 let suspended = false

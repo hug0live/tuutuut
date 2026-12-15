@@ -201,3 +201,8 @@ export class Requests {
     }
   }
 }
+
+// Pages is static. Both builds use the same Bus Tracker rewrite on Vercel.
+export const trackerApi = import.meta.env.PROD
+  ? (import.meta.env.VITE_BT_PAGES === 'true' ? 'https://tuutuut-six.vercel.app' : '') + '/api/bus-tracker'
+  : 'https://bus-tracker.fr/api'

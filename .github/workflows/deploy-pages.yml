@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+  schedule:
+    - cron: '17 5 * * *'
   workflow_dispatch:
 
 permissions:
@@ -35,10 +37,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Restore last validated GTFS catalogs
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/tuutuut-gtfs
+          key: gtfs-v2-${{ github.run_id }}
+          restore-keys: gtfs-v2-
+
       - name: Build application
         env:
           VITE_DATA_SOURCE: tcl
-        run: npm run build
+          VITE_BT_PAGES: "true"
+        run: npm run build:live
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

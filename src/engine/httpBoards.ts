@@ -1,11 +1,11 @@
 import { transitMode } from './bindings'
-import { id, object, Requests, text } from './acquisition'
+import { trackerApi, id, object, Requests, text } from './acquisition'
 import { departures } from './forecasts'
 import { fresh, windowOf } from './motion'
 import type { CatalogRuntime } from '../services/api/catalogRuntime'
 import type { BoardReception, PassageBatch, RealtimePassage } from '../domain/types'
 
-const api = import.meta.env.PROD ? '/api/bus-tracker' : 'https://bus-tracker.fr/api'
+const api = trackerApi
 const http = new Requests(api)
 const budget = 60000
 const boardCacheMs = 8000

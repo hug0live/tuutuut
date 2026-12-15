@@ -1,4 +1,4 @@
-import { finite, object, text, Rejected, Requests, type Candidate } from './acquisition'
+import { trackerApi, finite, object, text, Rejected, Requests, type Candidate } from './acquisition'
 import { Feed, type Binding } from './bindings'
 import { permitted } from './forecasts'
 import { fresh, instant, project, windowOf, type XY } from './motion'
@@ -10,8 +10,7 @@ import archive from './tbmGps.json'
 type Shape = { points: number[][]; stops: (string | number)[][] }
 const shapes: Record<string, Shape> = archive.shapes
 const trips: Record<string, string> = archive.trips
-// Production: reuse the existing same-origin Vercel HTTP rewrite.
-const api = import.meta.env.PROD ? '/api/bus-tracker' : 'https://bus-tracker.fr/api'
+const api = trackerApi
 const feed = new Feed(api)
 const details = new Requests(api)
 const budget = 60000

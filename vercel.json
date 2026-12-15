@@ -1,9 +1,24 @@
 {
-  "buildCommand": "bash scripts/prepare_tcl_snapshot.sh && VITE_BT_PROD_GPS=true npm run build",
+  "buildCommand": "npm run build:live",
   "rewrites": [
     {
       "source": "/api/bus-tracker/:match*",
       "destination": "https://bus-tracker.fr/api/:match*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/bus-tracker/:match*",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://hug0live.github.io"
+        },
+        {
+          "key": "Access-Control-Expose-Headers",
+          "value": "Retry-After"
+        }
+      ]
     }
   ]
 }
