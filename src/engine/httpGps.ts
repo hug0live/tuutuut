@@ -1,3 +1,4 @@
+import { reconcilePassages } from '../domain/reconcilePassages'
 import { transitMode } from './bindings'
 import { id, finite, object, text, Requests, Rejected } from './acquisition'
 import { DeclaredGps, positionDeadline } from './devGps'
@@ -206,7 +207,8 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
   const session = sessions.get(scope)
   const history = session?.runtime === runtime ? session.history : new DeclaredGps()
   sessions.set(scope,{runtime,history})
-  const rows = passages.filter(p=>p.sourceType==='BOARD' && p.sourceJourney &&
+  const confirmed = new Set(reconcilePassages(passages, Date.now()).map(p => p.sourceJourney))
+  const rows = passages.filter(p=>p.sourceType==='BOARD' && p.sourceJourney && confirmed.has(p.sourceJourney) &&
     (p.expiresAt ?? 0)>Date.now())
   const queue = rows.filter(p=>rows.filter(r=>r.sourceJourney?.marker===p.sourceJourney?.marker).length===1)
   const points: NonNullable<ReturnType<typeof observation>>[] = []

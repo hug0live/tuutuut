@@ -1,3 +1,4 @@
+import { departureHistory } from '../domain/reconcilePassages'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { usePolling } from './usePolling'
@@ -37,9 +38,10 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
     board.current = []
     last.current = null
   }
+  const history = useRef(departureHistory())
   function commit(row: LoadedLine) {
     last.current = row
-    publish({ ...row, passages: [...board.current, ...row.passages] })
+    publish({ ...row, passages: history.current([...board.current, ...row.passages], Date.now()) })
   }
   const gps = useRef({})
   const pending = useRef<AbortController | null>(null)
@@ -61,6 +63,7 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
     document.addEventListener('visibilitychange', suspend)
     suspend()
     return () => {
+      history.current = departureHistory()
       resetBoard()
       gps.current = {}
       pending.current?.abort()
