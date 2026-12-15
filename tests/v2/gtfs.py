@@ -12,6 +12,7 @@ import zipfile
 def generate(folder, city, variant):
     route = 'T1' if city == 'tcl' else 'A'
     files = {
+        'agency': 'agency_timezone\nEurope/Paris\n',
         'routes': f'route_id,route_type,route_short_name,route_long_name\n{route},0,{route},Tram\n',
         'stops': 'stop_id,stop_name,stop_lat,stop_lon\nO,Origine,45,3\nP,Parc,45,3.01\nT,Terminus,45,3.02\n',
         'trips': 'route_id,trip_id,service_id,direction_id,trip_headsign\n',

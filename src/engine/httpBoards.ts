@@ -76,7 +76,7 @@ export async function httpPassages(
     if (signal?.aborted) return batch([], 'UNAVAILABLE')
     if (boardResult.status === 'rejected') {
       failed++
-      if (boardResult.reason instanceof Error && /^(HTTP_(401|403|429)|SUSPENDED)$/.test(boardResult.reason.message)) break
+      if (boardResult.reason instanceof Error && /^HTTP_(401|403)$/.test(boardResult.reason.message)) break
       continue
     }
     const data = boardResult.value

@@ -175,7 +175,7 @@ export class Requests {
           const value = response.headers.get('Retry-After')
           const until =
             value && /^\d+$/.test(value) ? Date.now() + Number(value) * 1000 : Date.parse(value ?? '')
-          this.blocked.set(path, response.status === 429 && Number.isFinite(until) ? until : Infinity)
+          this.blocked.set(path, response.status === 429 ? (Number.isFinite(until) ? until : Date.now() + 60000) : Infinity)
         }
         throw new Rejected('HTTP_' + response.status)
       }

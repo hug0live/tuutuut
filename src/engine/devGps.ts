@@ -304,7 +304,7 @@ export async function poll(
   } catch (e) {
     controller.abort()
     sessions.delete(scope)
-    if (e instanceof Error && /^HTTP_(401|403|429)$/.test(e.message)) suspended = true
+    if (e instanceof Error && /^HTTP_(401|403)$/.test(e.message)) suspended = true
     throw e
   }
 }

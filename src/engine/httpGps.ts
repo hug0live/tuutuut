@@ -239,7 +239,7 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
         }
         if (actual.length > 1) routes.push({passage:row,stops:actual})
       } catch (error) {
-        if (error instanceof Error && /^(HTTP_(401|403|429)|SUSPENDED)$/.test(error.message)) {
+        if (error instanceof Error && /^HTTP_(401|403)$/.test(error.message)) {
           suspended = true
           controller.abort()
           throw new Rejected('Suivi GPS suspendu par la source')
