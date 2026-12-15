@@ -246,7 +246,7 @@ function CityDashboard(): JSX.Element {
   }, [draftDirectionKey, lines]);
 
   const canUpdateExistingSelection = useMemo(() => {
-    return draftStop ? watchSelections.some((selection) => selection.stop.id === draftStop.id) : false;
+    return draftStop ? watchSelections.some((selection) => selection.stop.id === draftStop.id || draftStop.previousIds?.includes(selection.stop.id)) : false;
   }, [draftStop, watchSelections]);
 
   const canConfirmDraft = Boolean(
@@ -422,7 +422,7 @@ function CityDashboard(): JSX.Element {
     };
 
     setWatchSelections((currentSelections) => {
-      const existingIndex = currentSelections.findIndex((selection) => selection.stop.id === draftStop.id);
+      const existingIndex = currentSelections.findIndex((selection) => selection.stop.id === draftStop.id || draftStop.previousIds?.includes(selection.stop.id));
 
       if (existingIndex >= 0) {
         return currentSelections.map((selection, index) =>

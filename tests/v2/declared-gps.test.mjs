@@ -8,7 +8,7 @@ const bundle = await build({
   bundle: true,
   write: false,
   format: 'esm',
-  define: { 'import.meta.env.DEV': 'true' },
+  define: { 'import.meta.env.DEV': 'true', 'import.meta.env.PROD': 'false' },
 })
 const { approach, observation, DeclaredGps } = await import(
   'data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64')

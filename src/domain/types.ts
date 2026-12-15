@@ -3,6 +3,7 @@ export type Stop = {
   name: string;
   lat?: number;
   lon?: number;
+  previousIds?: string[];
   searchAliases?: string[];
   searchHint?: string;
 };

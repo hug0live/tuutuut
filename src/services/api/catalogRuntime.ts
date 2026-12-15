@@ -429,6 +429,17 @@ export function createCatalogApi(catalogUrl: string, sourceLabel: string, onInva
           labels.add(line.shortName);
           linesByStop.set(group,labels);
         }
+        // Only aliases resolved to the exact same platform array are interchangeable.
+        const aliasesByMembers = new Map<string[],string[]>();
+        for (const [id,members] of logicalStopMemberIdsById) {
+          const ids = aliasesByMembers.get(members) ?? [];
+          ids.push(id);
+          aliasesByMembers.set(members,ids);
+        }
+        for (const stop of stops) {
+          const ids = aliasesByMembers.get(logicalStopMemberIdsById.get(stop.id)!);
+          if (ids && ids.length > 1) (stop as Stop).previousIds = ids.filter(id=>id!==stop.id);
+        }
         const searchableStops: Stop[] = stops.map(stop=>{
           if (!ambiguous.has(stop.id)) return stop;
           const labels=[...(linesByStop.get(stop.id) ?? [])].sort(naturalSort);

@@ -460,6 +460,7 @@ def gps_changes():
             advance(p, 10000)
             draft(p, 2, stop)
             p.locator('.nav-confirm-button').evaluate('e=>e.click()')
+            assert p.locator(".watch-pill").count() == 1
             assert not snap(p)['markers']
             assert not snap(p, 'net.release()')['markers']
             draft(p, 1, stop)
