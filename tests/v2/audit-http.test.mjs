@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs'
 let serial=0
 async function production(disabled=false) {
   const bundle=await build({stdin:{resolveDir:process.cwd(),contents:[
-    'src/engine/httpGps','src/engine/httpBoards','src/domain/vehiclePositioning','src/engine/acquisition'
+    'src/services/api/adapters/transportAdapter','src/engine/httpGps','src/engine/httpBoards','src/domain/vehiclePositioning','src/engine/acquisition'
   ].map(p=>'export * from "./'+p+'"').join('\n')},bundle:true,format:'esm',write:false,
     define:{'import.meta.env':JSON.stringify({PROD:true,VITE_BT_PROD_GPS:true})},
     plugins:disabled?[{name:'disable-http',setup(b){
@@ -34,14 +34,21 @@ const passage={sourceType:'BOARD',lineId:'59',directionId:'1',physicalStopId:'70
  destination:first.destination,plannedAt:target.aimedTime,expectedAt:target.expectedTime,
  expiresAt:samples[0].received+60000,sourceJourney:{networkId:4,lineId:42,marker:first.id,
  networkRef:'TBM',stopRef:target.stopRef}}
-async function replay(lib,rt=runtime,alter=()=>{}){
+async function replay(lib,rt=runtime,alter=()=>{},throughAdapter=false){
+ const adapter=throughAdapter && lib.createTransportAdapter({networkId:4,catalogUrl:'catalog',source:{}})
+ const {tripIds,...expanded}=t
+ const catalog={lines:[line],stops:data.stops,theoreticalTimetables:expanded,source:{timezone:'Europe/Paris'}}
  const scope={}
  let rows,sample
  for(sample of samples){
   Date.now=()=>sample.received
   const d=structuredClone(sample.detail)
   alter(d)
-  globalThis.fetch=async url=>Response.json(url.endsWith('/paths')?path:d)
+  globalThis.fetch=async url=>url==='catalog'?{ok:true,json:async()=>catalog}:Response.json(url.endsWith('/paths')?path:d)
+  if(adapter){
+    rows=await adapter.getRealtimeVehicles('59','1','7091',undefined,scope,[passage])
+    continue
+  }
   rows=await lib.pollStopGps(rt,["5441","5444","7091"].map((stopId,i)=>({stopId,sequence:i+1})),[passage],scope)
  }
  return rows
@@ -50,7 +57,7 @@ test('real Bordeaux observations reach HTTP provider and rendering',async ctx=>{
  const clock=Date.now,fetch=globalThis.fetch
  ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
  const visible=async lib=>{
-  const rows=await replay(lib)
+  const rows=await replay(lib,runtime,()=>{},true)
   assert.equal(rows.length,1)
   assert.ok(lib.isVehicleVisible(rows[0],new Set(['5441','5444','7091']),'7091',Date.now()))
   assert.equal(lib.positionVehicles(rows,{projectedStops:rows.lineStops.map((s,i)=>({...s,x:i})),lineY:1}).length,1)

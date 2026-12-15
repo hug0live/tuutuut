@@ -50,6 +50,34 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             return json.loads(previous.read_text())
 
+    def test_refresh_retains_last_good_catalog(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            (root/'src').mkdir()
+            (root/'scripts').mkdir()
+            for script in ('prepare_tcl_snapshot.sh','build_bus_catalog.py'):
+                shutil.copy(Path('scripts')/script, root/'scripts')
+            archive = root/'tiny.zip'
+            with zipfile.ZipFile(archive,'w') as stream:
+                for file, body in data.items():
+                    stream.writestr(file,body)
+            env = dict(os.environ,TCL_GTFS_ZIP=str(archive),GTFS_SERVICE_DATE='20261215')
+            env.pop('TCL_GTFS_SHA256',None)
+            def refresh():
+                subprocess.run(['bash','scripts/prepare_tcl_snapshot.sh'],cwd=root,env=env,
+                               check=True,capture_output=True)
+            refresh()
+            output = root/'src/tclBusCatalog.json'
+            good = output.read_bytes()
+            self.assertEqual(json.loads(good)['lines'][0]['shortName'],'T1')
+            output.unlink()
+            env['GTFS_SERVICE_DATE']='20270115'
+            refresh()
+            self.assertEqual(good, output.read_bytes())
+            archive.write_bytes(b'bad zip')
+            refresh()
+            self.assertEqual(good, output.read_bytes())
+
     def test_tram(self):
         catalog = self.generate()
         self.assertEqual(catalog['lines'][0]['shortName'], 'T1')
