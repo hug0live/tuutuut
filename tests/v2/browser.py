@@ -310,7 +310,8 @@ def display():
         for city in DATA:
             with page(config(city), width=width) as p:
                 s = advance(p, 10000)
-                assert calls(p) and s['meta'] and p.locator('.combined-diagram .diagram-rail').count()
+                check('Q23.2', f'{city} {width} diagramme actif', bool(calls(p) and s['meta'] and
+                      p.locator('.combined-diagram .diagram-rail').count()), True)
                 desc = ' '.join(p.locator('svg desc').all_text_contents())
                 accessible = p.locator('body').aria_snapshot()
                 label = f'{city} {width}'
@@ -363,7 +364,7 @@ def display():
             exceptions={}, stopSchedules={}, events={'59|0|4585': [[0, 'test', 25, 81960, 81960]]})
         with page(cfg, width=width) as p:
             s = advance(p, 100)
-            assert calls(p)
+            check('B39', str(width)+' acquisition', bool(calls(p)), True)
             a11y = p.locator('body').aria_snapshot()
             for label, text in [('cartes', s['cards']), ('accessibilité', a11y)]:
                 for value in ('Prévision Bus Tracker', 'tableau de 22:38', '22:55', 'Théorique', '22:46'):

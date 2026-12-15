@@ -61,6 +61,7 @@ if (driver) {
 const results = []
 for (const row of matrix.filter((r) => wanted(r.Test))) {
   const id = row.Test
+  try {
   const legacy = cases.get(id),
     contract = vectors.get(id)
   const r = checks()
@@ -128,6 +129,10 @@ for (const row of matrix.filter((r) => wanted(r.Test))) {
     vectors: contract?.series.length ?? 0,
     contractChecks: sensitivity.count,
   })
+  } catch (error) {
+    results.push({id,level:'Exécution',status:'ÉCHEC',count:0,
+      failures:[{label:'Exception',actual:String(error),expected:'aucune exception'}]})
+  }
 }
 const totals = Object.fromEntries(
   ['OK', 'ÉCHEC', 'FUTUR'].map((k) => [k, results.filter((x) => x.status === k).length]),
