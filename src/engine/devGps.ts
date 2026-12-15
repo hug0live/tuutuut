@@ -19,6 +19,12 @@ const radius = 15
 const margin = 30
 const maxSpeed = 25
 
+// Only inside the existing stop uncertainty margin, require another fix
+// within the same six-second window used for a platform observation.
+export function positionDeadline(recorded: number, remaining: number) {
+  return recorded + (remaining <= margin ? 6000 : budget)
+}
+
 // Only the physical stop sequence common to every possible approach can be drawn.
 export function approach(
   runtime: CatalogRuntime,
@@ -193,7 +199,7 @@ export function observation(
     return
   // Keep the measured position until its freshness or service evidence expires.
   // maxSpeed remains a coherence check between actual observations, not a TTL.
-  const expiresAt = Math.min(window[0] + budget, expected, link.until)
+  const expiresAt = Math.min(positionDeadline(window[0], distances.at(-1)! - s), expected, link.until)
   if (expiresAt <= now) return
   const vehicle: VehiclePosition = {
     vehicleId: row.vehicleId,

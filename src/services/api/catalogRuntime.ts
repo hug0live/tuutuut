@@ -23,6 +23,7 @@ export type CatalogPattern = {
 };
 
 export type CatalogLine = {
+  routeType?: string;
   id: string;
   shortName: string;
   longName: string;

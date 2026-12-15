@@ -1,3 +1,4 @@
+import { transitMode } from './bindings'
 import { id, object, Requests, text } from './acquisition'
 import { departures } from './forecasts'
 import { fresh, windowOf } from './motion'
@@ -33,6 +34,8 @@ export async function httpPassages(
       network.countryCode !== 'FR' || network.timezone !== 'Europe/Paris' || !Array.isArray(network.lines))
     return batch([], 'INVALID')
   const networkRef = network.ref
+  if (new Map([[91,'TCL'],[4,'TBM'],[101,'T2C']]).get(networkId) !== networkRef)
+    return batch([], 'INVALID')
   const networkLines: unknown[] = network.lines
   function matchLine(local: string): number | undefined {
     const matches = networkLines.filter(row =>
@@ -43,6 +46,9 @@ export async function httpPassages(
   }
   const lineId = matchLine(route)
   if (!lineId) return batch([], 'UNAVAILABLE')
+  const mode = transitMode(line.routeType)
+  if (!mode || networkLines.filter(r=>object(r) && r.id===lineId).length !== 1 ||
+      !networkLines.some(r=>object(r) && r.id===lineId && r.type===mode)) return batch([], 'INVALID')
   const ids = [...new Set([...selectedRoutes, route].map(matchLine).filter((x): x is number => x !== undefined))].sort((a,b) => a-b)
   if (ids.length > 50) return batch([], 'UNAVAILABLE')
   const relevant = members.filter(point => line.patterns.some(p =>
@@ -91,11 +97,14 @@ export async function httpPassages(
         !object(alerts) || !Array.isArray(alerts.items) || alerts.items.length ||
         !fresh(windowOf(alerts.at), now, budget)) { invalid++; continue }
     if (area ? data.stop.ref !== ref : data.stopPointRef !== ref) { invalid++; continue }
-    good++
     const station = data.stop
-    for (const point of points) {
+    const confirmed = points.filter(point => (station.stopPoints as unknown[]).filter(p =>
+      object(p) && p.ref === networkRef + ':StopPoint:' + point).length === 1)
+    if (confirmed.length !== points.length) invalid++
+    if (!confirmed.length) continue
+    good++
+    for (const point of confirmed) {
     const pointRef = networkRef + ':StopPoint:' + point
-    if ((station.stopPoints as unknown[]).filter(p => object(p) && p.ref === pointRef).length !== 1) continue
     const patterns = line.patterns.filter(p => p.stopIds.includes(point))
     if (patterns.some(p => p.stopIds.filter(s => s === point).length !== 1)) continue
     const names = [...new Set(patterns.filter(p => p.directionId === direction).map(p => p.headsign))]

@@ -1,5 +1,6 @@
+import { transitMode } from './bindings'
 import { id, finite, object, text, Requests, Rejected } from './acquisition'
-import { DeclaredGps } from './devGps'
+import { DeclaredGps, positionDeadline } from './devGps'
 import { fresh, windowOf, instant, project, diagnosticPath, type XY } from './motion'
 import { permitted } from './forecasts'
 import { active, buildDateFromSeconds, dateKey, invalidTrips, serviceDayBase } from './schedule'
@@ -27,21 +28,23 @@ function coordinates(value: unknown): XY[] {
 
 // Accept yesterday's service only with an exact active GTFS occurrence at
 // the selected platform. Do not equate the service date to the current date.
-function serviceMatches(runtime: CatalogRuntime, passage: RealtimePassage, raw: Record<string,unknown>, call: Record<string,unknown>, now: number) {
+export function serviceMatches(runtime: CatalogRuntime, passage: RealtimePassage, raw: Record<string,unknown>, call: Record<string,unknown>, now: number) {
   if (!text(raw.serviceDate)) return false
   const base = serviceDayBase(raw.serviceDate,now)
   if (!base) return false
   const day = dateKey(+base)
-  if (day===dateKey(now)) return true
+  const mode = transitMode(runtime.lineById.get(passage.lineId)?.routeType)
+  if (!mode || !object(raw.vehicle) || raw.vehicle.type !== mode ||
+      raw.direction !== (passage.directionId === '0' ? 'OUTBOUND' : 'INBOUND')) return false
   const t = runtime.theoreticalTimetables
   if (!t?.events || !passage.directionId || !passage.physicalStopId ||
-      !text(raw.journeyRef) || !passage.plannedAt ||
-      instant(call.aimedTime)!==instant(passage.plannedAt)) return false
+      !text(raw.journeyRef) || !text(call.aimedTime) ||
+      (passage.plannedAt && instant(call.aimedTime)!==instant(passage.plannedAt))) return false
   const journey = raw.journeyRef
   const key = [passage.lineId,passage.directionId,passage.physicalStopId].join('|')
   const rows = (t.events[key] ?? []).filter(([service,trip,sequence,dep]) =>
-    (journey===trip || journey.endsWith(':ServiceJourney:'+trip)) &&
-    sequence===call.stopOrder && dep!==null && dep>=86400 &&
+    (journey===trip || journey===passage.sourceJourney?.networkRef+':ServiceJourney:'+trip) &&
+    sequence===call.stopOrder && dep!==null && (day===dateKey(now) || dep>=86400) &&
     !invalidTrips(t).has(trip) && active(t,service,day) &&
     +buildDateFromSeconds(base,dep)===instant(call.aimedTime))
   return rows.length===1
@@ -188,7 +191,7 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   }
   // A measured position is not a prediction of when the vehicle crosses the stop.
   // Recheck remaining calls and geometry on each poll; never extrapolate.
-  const expiresAt = Math.min(window[0]+budget, expected, passage.expiresAt ?? 0)
+  const expiresAt = Math.min(positionDeadline(window[0],end-s), expected, passage.expiresAt ?? 0)
   if (!(expiresAt > now)) return
   const trip = raw.journeyRef
   const vehicle: VehiclePosition = { vehicleId: String(raw.vehicle.id), markerId: src.marker,

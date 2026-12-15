@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {build} from 'esbuild'
 import {readFileSync} from 'node:fs'
 
+let serial=0
 async function production(disabled=false) {
   const bundle=await build({stdin:{resolveDir:process.cwd(),contents:[
     'src/engine/httpGps','src/engine/httpBoards','src/domain/vehiclePositioning','src/engine/acquisition'
@@ -11,7 +12,7 @@ async function production(disabled=false) {
     plugins:disabled?[{name:'disable-http',setup(b){
       b.onLoad({filter:/httpGps\.ts$/},()=>({contents:'export async function pollStopGps(){return []}'}))
     }}]:[]})
-  return import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+  return import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64')+'#'+(++serial))
 }
 const api=await production()
 const {samples}=JSON.parse(readFileSync('tests/v2/fixtures/tbm-gps-r5.json'))
@@ -73,4 +74,45 @@ test('rate limit expires and is scoped to the endpoint',async ctx=>{
  now+=2000
  await poll('a').catch(()=>{})
  assert.equal(n,3)
+})
+test('same-day GPS needs a matching active service, mode, direction and occurrence',async ctx=>{
+ const clock=Date.now,fetch=globalThis.fetch
+ ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
+ for(const alter of [d=>d.vehicle.type='BUS',d=>d.direction='OUTBOUND',d=>d.journeyRef+='x',d=>d.calls.at(-1).stopOrder++])
+   assert.equal((await replay(await production(),runtime,alter)).length,0)
+ const inactive={...t,services:t.services.map(s=>({...s,days:'0000000'})),exceptions:{}}
+ assert.equal((await replay(await production(),{...runtime,theoreticalTimetables:inactive})).length,0)
+})
+test('HTTP board checks line mode and actual platform before OK',async ctx=>{
+ const clock=Date.now,fetch=globalThis.fetch
+ ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
+ Date.now=()=>samples[0].received
+ const at=new Date(Date.now()).toISOString()
+ const ref=target.stopRef
+ for(const [type,stopPoints,status] of [['BUS',[{ref}],'INVALID'],['TRAMWAY',[],'INVALID'],['TRAMWAY',[{ref}],'OK']]){
+   const lib=await production()
+   globalThis.fetch=async url=>Response.json(url.includes('networks/')?
+     {id:4,ref:'TBM',countryCode:'FR',timezone:'Europe/Paris',lines:[{id:42,type,references:['TBM:Line:59'],archivedAt:null}]}:
+     url.endsWith('alerts')?{at,items:[]}:{at,stop:{networkId:4,stopPoints},stopPointRef:ref,departures:[]})
+   const result=await lib.httpPassages(runtime,4,'59','7091','1',['59'])
+   assert.equal(result.reception.status,status)
+ }
+})
+test('near-stop fix needs reconfirmation, distant fix retains full budget',async()=>{
+ const {outputFiles}=await build({entryPoints:['src/engine/devGps.ts'],bundle:true,format:'esm',write:false,define:{'import.meta.env':'{}'}})
+ const {positionDeadline}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
+ assert.equal(positionDeadline(0,11),6000)
+ assert.equal(positionDeadline(0,500),60000)
+})
+test('after midnight keeps previous service and exact stop order',()=>{
+ const call=first.calls.at(-1), now=Date.parse(call.aimedTime)
+ const day=new Date(now-86400000).toISOString().slice(0,10)
+ const d={...first,serviceDate:day}
+ const seconds=(now-Date.parse(day+'T00:00:00+01:00'))/1000
+ const timetable={services:[{days:'1111111',startDate:'20261201',endDate:'20261231'}],
+   exceptions:{},events:{'59|1|7091':[[0,trip,call.stopOrder,seconds,null]]}}
+ const rt={...runtime,theoreticalTimetables:timetable}
+ assert.equal(api.serviceMatches(rt,passage,d,call,now),true)
+ timetable.exceptions[day.replaceAll('-','')]={add:[],remove:[0]}
+ assert.equal(api.serviceMatches(rt,passage,d,call,now),false)
 })

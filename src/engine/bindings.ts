@@ -100,3 +100,10 @@ export function branch(routes: string[][], observed: string[]) {
   const possible = routes.filter((route) => observed.every((stop, i) => route[i] === stop))
   return unique(possible.map((r) => r.at(-1)))
 }
+
+export function transitMode(routeType?: string) {
+  const modes: Record<string,string> = {
+    '0':'TRAMWAY','3':'BUS','4':'FERRY','11':'TROLLEY','700':'BUS','702':'BUS'
+  }
+  return routeType && Object.hasOwn(modes,routeType) ? modes[routeType] : undefined
+}
