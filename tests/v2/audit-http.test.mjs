@@ -123,3 +123,20 @@ test('after midnight keeps previous service and exact stop order',()=>{
  timetable.exceptions[day.replaceAll('-','')]={add:[],remove:[0]}
  assert.equal(api.serviceMatches(rt,passage,d,call,now),false)
 })
+test('Retry-After HTTP date blocks only the matching network and path, then returns data',async ctx=>{
+ const clock=Date.now,fetch=globalThis.fetch
+ ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
+ let now=Math.floor(samples[0].received/1000)*1000, calls=0
+ Date.now=()=>now
+ const requests=new api.Requests('/api/bus-tracker')
+ globalThis.fetch=async()=>++calls===1
+   ? new Response('',{status:429,headers:{'Retry-After':new Date(now+3000).toUTCString()}})
+   : Response.json({id:first.id})
+ const get=network=>requests.get('vehicle-journeys/'+first.id,network,0)
+ await assert.rejects(get('4'),/HTTP_429/)
+ await assert.rejects(get('4'),/SUSPENDED/)
+ assert.equal((await get('91')).id,first.id)
+ now+=3000
+ assert.equal((await get('4')).id,first.id)
+ assert.equal(calls,3)
+})

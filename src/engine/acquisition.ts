@@ -123,12 +123,13 @@ export class Requests {
   async get(path: string, scope: string, ttl: number, signal?: AbortSignal): Promise<unknown> {
     const key = scope + '|' + path
     if (signal?.aborted) throw new Rejected('CANCELLED')
-    if ((this.blocked.get(path) ?? 0) > Date.now()) throw new Rejected('SUSPENDED')
+    if (this.blocked.has(path) || (this.blocked.get(key) ?? 0) > Date.now()) throw new Rejected('SUSPENDED')
+    this.blocked.delete(key)
     let entry = this.entries.get(key)
     if (!entry || entry.expires <= Date.now()) {
       const controller = new AbortController()
       const current: Entry = { users: 0, controller, expires: Infinity, promise: Promise.resolve() }
-      current.promise = this.read(path, controller)
+      current.promise = this.read(path, key, controller)
         .then((value) => {
           if (this.entries.get(key) !== current) throw new Rejected('CANCELLED')
           current.expires = Date.now() + ttl
@@ -159,7 +160,7 @@ export class Requests {
       if (!signal?.aborted) release()
     }
   }
-  private async read(path: string, controller: AbortController) {
+  private async read(path: string, key: string, controller: AbortController) {
     const timeout = AbortSignal.timeout(8000)
     const abort = () => controller.abort()
     timeout.addEventListener('abort', abort)
@@ -175,7 +176,8 @@ export class Requests {
           const value = response.headers.get('Retry-After')
           const until =
             value && /^\d+$/.test(value) ? Date.now() + Number(value) * 1000 : Date.parse(value ?? '')
-          this.blocked.set(path, response.status === 429 ? (Number.isFinite(until) ? until : Date.now() + 60000) : Infinity)
+          if (response.status === 429) this.blocked.set(key, Number.isFinite(until) ? until : Date.now() + 60000)
+          else this.blocked.set(path, Infinity)
         }
         throw new Rejected('HTTP_' + response.status)
       }
