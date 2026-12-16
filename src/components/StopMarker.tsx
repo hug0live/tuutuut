@@ -5,9 +5,10 @@ type StopMarkerProps = {
   lineY: number;
   isSelected: boolean;
   showLabel?: boolean;
+  mobileLabel?: boolean;
 };
 
-export function StopMarker({ stop, lineY, isSelected, showLabel = true }: StopMarkerProps): JSX.Element {
+export function StopMarker({ stop, lineY, isSelected, showLabel = true, mobileLabel = true }: StopMarkerProps): JSX.Element {
   const labelY = lineY + 42;
   const labelRotation = -38;
   const labelAnchor = stop.ratio < 0.08 ? "start" : stop.ratio > 0.92 ? "end" : "middle";
@@ -24,7 +25,7 @@ export function StopMarker({ stop, lineY, isSelected, showLabel = true }: StopMa
       <circle className="stop-marker__node" cx={stop.x} cy={lineY} r={isSelected ? 7 : 5} />
       {showLabel ? (
         <text
-          className="stop-marker__label"
+          className={`stop-marker__label${mobileLabel ? "" : " stop-marker__label--desktop"}`}
           x={stop.x}
           y={labelY}
           textAnchor={labelAnchor}

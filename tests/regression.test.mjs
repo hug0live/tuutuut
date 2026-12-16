@@ -223,6 +223,10 @@ test("arrival cards expose readable sources and keep countdowns out of live anno
   }));
   assert.match(render("REALTIME"), />Temps réel</);
   assert.match(render("THEORETICAL"), />Théorique</);
+  assert.match(render("BOARD"), /data-source="BOARD"/);
+  assert.match(render("BOARD"), /next-arrival-card__source--realtime/);
+  assert.match(render("BOARD"), />Prévision Bus Tracker</);
+  assert.doesNotMatch(render("THEORETICAL"), /next-arrival-card__source--realtime/);
   assert.match(render("REALTIME"), />2 min</);
   assert.doesNotMatch(render("REALTIME"), /aria-live/);
 });

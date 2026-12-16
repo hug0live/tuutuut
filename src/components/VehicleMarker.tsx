@@ -26,11 +26,11 @@ export function VehicleMarker({
       }}
     >
       <title>{`${vehicle.vehicleId} - ${label} il y a ${Math.floor((nowMs - Date.parse(vehicle.timestamp))/1000)} s`}</title>
-      <g transform={scale === 1 ? undefined : `scale(${scale})`}>
+      <g className="vehicle-marker__glyph" transform={scale === 1 ? undefined : `scale(${scale})`}>
         {estimated ? (
-          <path d="M 0 -21 L 21 0 L 0 21 L -21 0 Z" fill={lineColor} stroke="#fbf7ef" strokeWidth="3" />
+          <path d="M 0 -21 L 21 0 L 0 21 L -21 0 Z" fill={lineColor} stroke="#ffffff" strokeWidth="3" />
         ) : <>
-        <circle className="vehicle-marker__ring" r="18" fill="#fbf7ef" stroke={lineColor} strokeWidth="5" />
+        <circle className="vehicle-marker__ring" r="18" fill="#ffffff" stroke={lineColor} strokeWidth="5" />
         <circle className="vehicle-marker__core" r="8.5" fill={lineColor} />
         </>}
         {vehicle.groupSize ? (

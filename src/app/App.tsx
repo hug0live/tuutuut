@@ -184,9 +184,7 @@ function saveSelectedLineIds(cityId: string, selectedLineIds: string[]): void {
   writePreference(SELECTED_LINES_STORAGE_KEY, JSON.stringify(storedValue));
 }
 
-function getLinesCountLabel(lineCount: number): string {
-  return lineCount <= 0 ? "Aucune" : `${lineCount} ligne${lineCount > 1 ? "s" : ""}`;
-}
+
 
 export function App(): JSX.Element {
   const { selectedCity } = useAppStore();
@@ -568,27 +566,36 @@ function CityDashboard(): JSX.Element {
               ) : null}
             </div>
 
-            <div className="app-navbar__validated">
-              {watchSelections.map((selection) => (
-                <article key={selection.id} className="watch-pill">
-                  <div className="watch-pill__content">
-                    <strong>{selection.stop.name}</strong>
-                    <span>{selection.directionName}</span>
-                    <small>{getLinesCountLabel(selection.lines.length)}</small>
-                  </div>
-                  <button
-                    type="button"
-                    className="watch-pill__remove"
-                    onClick={() => {
-                      handleRemoveWatchSelection(selection.id);
-                    }}
-                    aria-label={`Retirer ${selection.stop.name}`}
-                  >
-                    ×
-                  </button>
-                </article>
-              ))}
-            </div>
+            {watchSelections.length ? <section className="saved-stops" aria-label="Arrêts suivis">
+              <h2>Arrêts suivis</h2>
+              <div className="app-navbar__validated">
+                {watchSelections.map((selection) => (
+                  <article key={selection.id} className="watch-pill">
+                    <div className="watch-pill__content">
+                      <div className="watch-pill__name">
+                        <strong>{selection.stop.name}</strong>
+                        <span>{selection.directionName}</span>
+                      </div>
+                      <div className="watch-pill__lines">
+                        {selection.lines.map(({ line }) => (
+                          <span className="line-inline-badge" key={line.id} style={{ background: line.color, color: line.textColor }}>{line.shortName}</span>
+                        ))}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="watch-pill__remove"
+                      onClick={() => {
+                        handleRemoveWatchSelection(selection.id);
+                      }}
+                      aria-label={`Retirer ${selection.stop.name}`}
+                    >
+                      ×
+                    </button>
+                  </article>
+                ))}
+              </div>
+            </section> : null}
 
             {nonBlockingError && !stopsError ? (
               <ErrorState title="Information" message={nonBlockingError} compact />
@@ -604,7 +611,7 @@ function CityDashboard(): JSX.Element {
             <div>
               <span className="section-kicker">{selectedCityLabel}</span>
               <h1>Vos prochains départs</h1>
-              <p>{watchSelections.length > 0 ? "Vos arrêts enregistrés, actualisés automatiquement." : "Un arrêt, une direction. Et votre prochain départ."}</p>
+
             </div>
             <button type="button" className="ghost-button" onClick={() => {
               setIsMobileMenuOpen(true);
@@ -619,7 +626,6 @@ function CityDashboard(): JSX.Element {
         ) : null}
         {citySelectionRequired ? (
           <section className="city-selection-prompt card" aria-labelledby="city-selection-title">
-            <span className="section-kicker">Bienvenue à bord</span>
             <h2 id="city-selection-title">Choisissez votre ville</h2>
             <p>
               Retrouvez les prochains départs de votre réseau. Votre ville sera mémorisée pour la prochaine visite.

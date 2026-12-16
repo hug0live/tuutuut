@@ -8,12 +8,11 @@ type ArrivalBadge = {
 
 type NextArrivalCardProps = {
   title?: string;
-  stopName: string;
+  stopName?: string;
   arrival: EstimatedArrival | null;
   loading?: boolean;
   error?: string | null;
   badge?: ArrivalBadge | null;
-  standalone?: boolean;
   loadingMessage?: string;
   emptyMessage?: string;
   unavailableMessage?: string;
@@ -112,23 +111,23 @@ export function NextArrivalCard({
   loading = false,
   error = null,
   badge = null,
-  standalone = false,
   loadingMessage = "Recherche du prochain passage...",
   emptyMessage = "Aucun horaire disponible pour cet arrêt.",
   unavailableMessage = "Temps réel indisponible pour le prochain passage."
 }: NextArrivalCardProps): JSX.Element {
   const arrivalSourceLabel = getArrivalSourceLabel(arrival);
-  const isRealtime = arrival?.sourceType === "REALTIME";
+  const isRealtime = arrival?.sourceType === "REALTIME" || arrival?.sourceType === "BOARD";
   const isTheoretical = arrival?.sourceType === "THEORETICAL";
 
   return (
     <aside
-      className={`next-arrival-card${standalone ? " next-arrival-card--standalone card" : ""}${
+      data-source={arrival?.sourceType}
+      className={`next-arrival-card${
         isTheoretical ? " next-arrival-card--theoretical" : ""
       }${isRealtime ? " next-arrival-card--realtime" : ""}`}
     >
       <div className="next-arrival-card__topbar">
-        <span className="next-arrival-card__eyebrow">{title}</span>
+        <h3 className="next-arrival-card__eyebrow">{title}</h3>
 
         {arrivalSourceLabel ? (
           <span
@@ -141,23 +140,25 @@ export function NextArrivalCard({
         ) : null}
       </div>
 
-      {badge ? (
-        <span
-          className="next-arrival-card__badge"
-          style={{
-            background: badge.color,
-            color: badge.textColor
-          }}
-        >
-          {badge.label}
-        </span>
-      ) : null}
+      <div className="next-arrival-card__time">
+        {badge ? (
+          <span
+            className="next-arrival-card__badge"
+            style={{
+              background: badge.color,
+              color: badge.textColor
+            }}
+          >
+            {badge.label}
+          </span>
+        ) : null}
 
-      <strong className="next-arrival-card__value">{formatArrivalValue(arrival, loading, error)}</strong>
+        <strong className="next-arrival-card__value">{formatArrivalValue(arrival, loading, error)}</strong>
+      </div>
       <p className="next-arrival-card__caption">
         {formatArrivalCaption(arrival, loading, error, loadingMessage, emptyMessage, unavailableMessage)}
       </p>
-      <p className="next-arrival-card__stop">à {stopName}</p>
+      {stopName ? <p className="next-arrival-card__stop">à {stopName}</p> : null}
     </aside>
   );
 }

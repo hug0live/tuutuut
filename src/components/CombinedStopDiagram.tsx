@@ -8,7 +8,7 @@ import type { LineStop, RealtimePassage, WatchSelection } from "../domain/types"
 import { useAppStore } from "../store/useAppStore";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
-import { NextArrivalCard, formatArrivalValue, formatArrivalCaption, getArrivalSourceLabel } from "./NextArrivalCard";
+import { NextArrivalCard } from "./NextArrivalCard";
 import { StopMarker } from "./StopMarker";
 import { VehicleMarker } from "./VehicleMarker";
 import { revealMobileVehicle } from "./revealMobileVehicle";
@@ -166,7 +166,7 @@ function dedupeRealtimeArrivals(arrivals: CombinedNextArrival[]): CombinedNextAr
 
 export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JSX.Element {
   const { selectedCity } = useAppStore();
-  const mobileDiagramFrame = useRef<HTMLDivElement>(null);
+  const diagramFrame = useRef<HTMLDivElement>(null);
   const lastAutoScroll = useRef(0);
   const { state, publish, nowMs } = useLineData(selection);
   const upcoming = useMemo(() => reconcilePassages(state.passages, nowMs), [state.passages, nowMs]);
@@ -202,12 +202,6 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
       })),
     [selection.lines]
   );
-
-  const fallbackBadge = lineBadges.length ? {
-    label: lineBadges.map((badge) => badge.shortName).join(" · "),
-    color: lineBadges[0]!.color,
-    textColor: lineBadges[0]!.textColor
-  } : null;
 
   const positionedVehicles = useMemo(() => {
     const vehicleStyleById = new Map<string, CombinedVehicleStyle>();
@@ -245,15 +239,11 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
       textColor: vehicleStyleById.get(vehicle.vehicleId)?.textColor ?? "#ffffff"
     }));
   }, [displayedCanonicalStops, nowMs, projection, state.lines, terminalCanonicalKey]);
-  const vehicleCount = positionedVehicles.reduce((n,v)=>n+(v.groupSize ?? 1),0);
   const ages = (estimated: boolean) => [...new Set(positionedVehicles
     .filter(v => (v.positionType === "COMPUTED") === estimated)
     .map(v => Math.floor((nowMs-Date.parse(v.timestamp))/1000)))];
   const measures = ages(false);
   const estimates = ages(true);
-  const groupLabel = (vehicleCount>1 ? " · "+vehicleCount+" véhicules" : "") +
-    (measures.length ? " · GPS signalé il y a "+measures.join(" s / ")+" s" : "") +
-    (estimates.length ? " · Position estimée par Bus Tracker il y a "+estimates.join(" s / ")+" s" : "");
   const desktopStopLabelIds = useMemo(
     () => getVisibleStopLabelIds(projection.projectedStops, DESKTOP_STOP_LABEL_MIN_GAP, terminalCanonicalKey),
     [projection.projectedStops, terminalCanonicalKey]
@@ -300,15 +290,14 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
   // regardless of the source of each departure.
   const nextArrival = arrivalCandidates[0] ?? null;
   const followingArrival = arrivalCandidates[1] ?? null;
-  const followingTitle = "Départ suivant";
-  const isNextArrivalRealtime = nextArrival?.sourceType === "REALTIME";
-  const isFollowingArrivalRealtime = followingArrival?.sourceType === "REALTIME";
-  const showMobileDiagram = !(state.loading && state.lines.length === 0) && !(state.error && state.lines.length === 0);
+  const waitingForRoute = state.loading && state.lines.length === 0;
+  const routeUnavailable = !!state.error && state.lines.length === 0;
+  const hasTrack = !waitingForRoute && !routeUnavailable && displayedCanonicalStops.length > 1;
   // One stop on the diagram alone does not establish a departure terminus.
   const departureTerminus = displayedCanonicalStops.length <= 1 && nextByLine.length > 0 &&
     nextByLine.every(p => p?.origin === true);
   useLayoutEffect(() => {
-    const frame = mobileDiagramFrame.current;
+    const frame = diagramFrame.current;
     if (!frame) {
       lastAutoScroll.current = 0;
       return;
@@ -321,309 +310,116 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     const observer = new ResizeObserver(reveal);
     observer.observe(frame);
     return () => observer.disconnect();
-  }, [positionedVehicles, showMobileDiagram]);
+  }, [positionedVehicles, hasTrack]);
   const terminusPositionLabel = nextByLine.some(p => p?.sourceJourney)
     ? 'Position du véhicule indisponible' : 'Véhicule non localisé';
 
-  let diagramContent: JSX.Element;
-
-  if (state.loading && state.lines.length === 0) {
-    diagramContent = (
-      <article className="card combined-diagram line-diagram-layout__diagram combined-diagram--loading">
-        <LoadingState
-          title={selection.stop.name}
-          message="Construction du schéma fusionné..."
-        />
-      </article>
-    );
-  } else if (state.error && state.lines.length === 0) {
-    diagramContent = (
-      <article className="card combined-diagram line-diagram-layout__diagram">
-        <ErrorState title={selection.stop.name} message={state.error} />
-      </article>
-    );
-  } else {
-    diagramContent = (
-      <article className="card combined-diagram line-diagram-layout__diagram combined-diagram--mobile-hidden">
-        <header className="line-diagram__header">
-          <div className="line-diagram__title-group">
-            <div className="combined-diagram__badge-list">
-              {(departureTerminus || displayedCanonicalStops.length>0) && lineBadges.map((badge) => (
-                <span
-                  key={badge.key}
-                  className="line-badge"
-                  style={{
-                    background: badge.color,
-                    color: badge.textColor
-                  }}
-                >
-                  {badge.shortName}
-                </span>
-              ))}
-            </div>
-
-            <div>
-              <h3>{selection.stop.name}</h3>
-              <p className="direction-caption">Vers {selection.directionName}</p>
-            </div>
-          </div>
-
-          <div className="line-diagram__meta">
-            <span>Réception {receipt}{groupLabel}</span>
-          </div>
-        </header>
-
-        {notices ? (
-          <div className="inline-warning">{notices}</div>
-        ) : null}
-
-        {itineraryLabel && !departureTerminus && displayedCanonicalStops.length>1 ? <p className="update-caption">{itineraryLabel}</p> : null}
-        {departureTerminus ? <div className="line-diagram__svg-frame">
-          <p><strong>Terminus de départ</strong></p>
-          <p className="update-caption">{terminusPositionLabel}</p>
-        </div> : displayedCanonicalStops.length < 2 ? <p>Itinéraire en amont non établi.</p> : <div className="line-diagram__svg-frame">
-          <svg className="line-diagram__svg" style={displayedCanonicalStops.length <= 4 ? { minWidth: "100%" } : undefined} viewBox={`0 0 ${projection.width} ${projection.height}`} role="img">
-            <title>{`Schéma fusionné pour ${selection.stop.name} vers ${selection.directionName}`}</title>
-            <desc>{`Schéma des arrêts du réseau ${selectedCity?.networkLabel}.`}</desc>
-
-            <line
-              className="diagram-rail"
-              x1={projection.padding}
-              y1={projection.lineY}
-              x2={projection.width - projection.padding}
-              y2={projection.lineY}
-              stroke="rgba(16, 32, 39, 0.64)"
-              strokeWidth="8"
-            />
-
-            <line
-              className="diagram-rail diagram-rail--ghost"
-              x1={projection.padding}
-              y1={projection.lineY}
-              x2={projection.width - projection.padding}
-              y2={projection.lineY}
-              stroke="rgba(255,255,255,0.72)"
-              strokeWidth="2"
-            />
-
-            {projection.projectedStops.map((stop) => (
-              <StopMarker
-                key={stop.stopId}
-                stop={stop}
-                lineY={projection.lineY}
-                isSelected={stop.stopId === terminalCanonicalKey}
-                showLabel={desktopStopLabelIds.has(stop.stopId)}
-              />
-            ))}
-
-            {positionedVehicles.map((vehicle) => (
-              <VehicleMarker
-                key={vehicle.vehicleId}
-                vehicle={vehicle} nowMs={nowMs}
-                lineColor={vehicle.lineColor}
-                textColor={vehicle.textColor}
-              />
-            ))}
-
-            {!state.loading && positionedVehicles.length === 0 ? (
-              <text className="diagram-empty" x={projection.width / 2} y="48">
-                Aucune position vérifiée
-              </text>
-            ) : null}
-          </svg>
-        </div>}
-      </article>
-    );
-  }
+  const receiptStatus = state.lines.length > 0 && state.lines.every(row => row.reception?.status === "OK")
+    ? "ok"
+    : state.lines.some(row => row.reception && row.reception.status !== "OK") || state.error
+      ? "attention"
+      : "pending";
 
   return (
-    <section className="line-diagram-layout">
-      {selection.lines.map(item=><LineSubscription key={item.line.id} item={item} selection={selection} publish={publish} />)}
-      <article className="card mobile-arrivals-card">
-        <div className="mobile-arrivals-card__header">
-          <div className="mobile-arrivals-card__badges">
-            {lineBadges.map((badge) => (
-              <span
-                key={badge.key}
-                className="mobile-arrivals-card__badge"
-                style={{ background: badge.color, color: badge.textColor }}
-              >
+    <article className="card stop-board">
+      {selection.lines.map(item => (
+        <LineSubscription key={item.line.id} item={item} selection={selection} publish={publish} />
+      ))}
+      <header className="stop-board__header">
+        <div className="stop-board__identity">
+          <div className="stop-board__lines" aria-label="Lignes suivies">
+            {lineBadges.map(badge => (
+              <span className="line-badge" key={badge.key} style={{ background: badge.color, color: badge.textColor }}>
                 {badge.shortName}
               </span>
             ))}
           </div>
-          <p className="mobile-arrivals-card__stop-name">{selection.stop.name}</p>
-          <p className="direction-caption">Vers {selection.directionName}</p>
-          <p className="update-caption">Réception {receipt}{groupLabel}</p>
-        </div>
-
-        {notices ? (
-          <div className="inline-warning">{notices}</div>
-        ) : null}
-
-        <div className="mobile-arrivals-card__grid">
-          <section
-            className={`mobile-arrivals-card__item${
-              isNextArrivalRealtime ? " mobile-arrivals-card__item--realtime" : ""
-            }`}
-          >
-            <div className="mobile-arrivals-card__item-header">
-              <span className="mobile-arrivals-card__label">Prochain départ</span>
-            </div>
-            {nextArrival?.sourceType ? (
-              <span className={`next-arrival-card__source${isNextArrivalRealtime ? " next-arrival-card__source--realtime" : ""}`}>
-                {getArrivalSourceLabel(nextArrival)}
-              </span>
-            ) : null}
-            {nextArrival ? <span className="arrival-line-label">Ligne {nextArrival.lineShortName}</span> : null}
-            <strong className="mobile-arrivals-card__value">{formatArrivalValue(nextArrival, state.loading, state.error)}</strong>
-            <p className="mobile-arrivals-card__caption">
-              {formatArrivalCaption(
-                nextArrival,
-                state.loading,
-                state.error,
-                "Recherche du prochain passage...",
-                "Aucun horaire disponible pour cet arrêt.",
-                "Temps réel indisponible pour le prochain passage."
-              )}
-            </p>
-          </section>
-
-          <section
-            className={`mobile-arrivals-card__item${
-              isFollowingArrivalRealtime ? " mobile-arrivals-card__item--realtime" : ""
-            }`}
-          >
-            <div className="mobile-arrivals-card__item-header">
-              <span className="mobile-arrivals-card__label">{followingTitle}</span>
-            </div>
-            {followingArrival?.sourceType ? (
-              <span className={`next-arrival-card__source${isFollowingArrivalRealtime ? " next-arrival-card__source--realtime" : ""}`}>
-                {getArrivalSourceLabel(followingArrival)}
-              </span>
-            ) : null}
-            {followingArrival ? <span className="arrival-line-label">Ligne {followingArrival.lineShortName}</span> : null}
-            <strong className="mobile-arrivals-card__value">
-              {formatArrivalValue(followingArrival, state.loading, state.error)}
-            </strong>
-            <p className="mobile-arrivals-card__caption">
-              {formatArrivalCaption(
-                followingArrival,
-                state.loading,
-                state.error,
-                "Recherche du départ suivant...",
-                "Aucun autre horaire disponible pour cet arrêt.",
-                "Temps réel indisponible pour le départ suivant."
-              )}
-            </p>
-          </section>
-        </div>
-
-        {showMobileDiagram && departureTerminus ? (
-          <div className="mobile-arrivals-card__diagram">
-            <p><strong>Terminus de départ</strong></p>
-            <p className="update-caption">{terminusPositionLabel}</p>
+          <div>
+            <h2>{selection.stop.name}</h2>
+            <p className="direction-caption">Vers {selection.directionName}</p>
           </div>
-        ) : showMobileDiagram && displayedCanonicalStops.length>1 ? (
-          <div className="mobile-arrivals-card__diagram">
-            {itineraryLabel ? <p className="update-caption">{itineraryLabel}</p> : null}
-            <p className="update-caption">Position des véhicules{displayedCanonicalStops.length > 4 ? " · faites défiler le schéma →" : ""}</p>
-            {positionedVehicles.length === 0 ? <p className="update-caption">Aucune position vérifiée.</p> : null}
-            <div className="line-diagram__svg-frame" ref={mobileDiagramFrame}>
-              <svg className="line-diagram__svg" style={displayedCanonicalStops.length <= 4 ? { minWidth: "100%" } : undefined} viewBox={`0 0 ${projection.width} ${projection.height}`} role="img">
-                <title>{`Schéma fusionné pour ${selection.stop.name} vers ${selection.directionName}`}</title>
-                <desc>{`Schéma des arrêts du réseau ${selectedCity?.networkLabel}.`}</desc>
+        </div>
+        <p className="receipt" data-status={receiptStatus}>Réception {receipt}</p>
+      </header>
 
-                <line
-                  className="diagram-rail"
-                  x1={projection.padding}
-                  y1={projection.lineY}
-                  x2={projection.width - projection.padding}
-                  y2={projection.lineY}
-                  stroke="rgba(16, 32, 39, 0.64)"
-                  strokeWidth="8"
-                />
+      {notices && !routeUnavailable ? <div className="inline-warning" role="status">{notices}</div> : null}
+      <div className="stop-board__body">
+        <div className="departure-board" aria-label="Prochains départs">
+          {[nextArrival, followingArrival].map((arrival, index) => (
+            <NextArrivalCard
+              key={index}
+              title={index === 0 ? "Prochain départ" : "Départ suivant"}
+              arrival={arrival}
+              loading={state.loading}
+              error={state.error}
+              badge={arrival ? { label: arrival.lineShortName, color: arrival.lineColor, textColor: arrival.textColor } : null}
+              {...(index === 1 ? {
+                loadingMessage: "Recherche du départ suivant…",
+                emptyMessage: "Aucun autre horaire disponible pour cet arrêt.",
+                unavailableMessage: "Temps réel indisponible pour le départ suivant."
+              } : {})}
+            />
+          ))}
+        </div>
 
-                <line
-                  className="diagram-rail diagram-rail--ghost"
-                  x1={projection.padding}
-                  y1={projection.lineY}
-                  x2={projection.width - projection.padding}
-                  y2={projection.lineY}
-                  stroke="rgba(255,255,255,0.72)"
-                  strokeWidth="2"
-                />
+        <section className="route-panel" aria-label="Schéma de ligne">
+          <div className="route-panel__header">
+            <div>
+              <h3>Schéma de ligne</h3>
+              {itineraryLabel && hasTrack ? <p>{itineraryLabel}</p> : null}
+            </div>
+            {hasTrack && displayedCanonicalStops.length > 4 ? (
+              <span className="route-panel__scroll-hint">Défiler horizontalement ↔</span>
+            ) : null}
+          </div>
 
-                {projection.projectedStops.map((stop) => (
+          {waitingForRoute ? <LoadingState title="Chargement du schéma" message="Récupération des arrêts et des positions…" />
+          : routeUnavailable ? <ErrorState title="Schéma indisponible" message={notices || "Le schéma ne peut pas être chargé."} />
+          : departureTerminus ? <p className="route-panel__message"><strong>Terminus de départ</strong> · {terminusPositionLabel}</p>
+          : !hasTrack ? <p className="route-panel__message">Itinéraire en amont non établi.</p>
+          : <>
+            <div
+              className="line-diagram__svg-frame"
+              ref={diagramFrame}
+              tabIndex={displayedCanonicalStops.length > 4 ? 0 : undefined}
+              role="region"
+              aria-label={`Arrêts vers ${selection.stop.name}`}
+            >
+              <svg
+                className="line-diagram__svg"
+                data-compact={displayedCanonicalStops.length <= 4}
+                viewBox={`0 0 ${projection.width} ${projection.height}`}
+                role="img"
+              >
+                <title>{`Schéma vers ${selection.stop.name} · ${selection.directionName}`}</title>
+                <desc>{`Arrêts du réseau ${selectedCity?.networkLabel}. ${positionedVehicles.length} marqueur(s) de véhicule.`}</desc>
+                <line className="diagram-rail"
+                  x1={projection.padding} y1={projection.lineY}
+                  x2={projection.width - projection.padding} y2={projection.lineY} />
+                {projection.projectedStops.map(stop => (
                   <StopMarker
                     key={stop.stopId}
                     stop={stop}
                     lineY={projection.lineY}
                     isSelected={stop.stopId === terminalCanonicalKey}
-                    showLabel={mobileStopLabelIds.has(stop.stopId)}
+                    showLabel={desktopStopLabelIds.has(stop.stopId) || mobileStopLabelIds.has(stop.stopId)}
+                    mobileLabel={mobileStopLabelIds.has(stop.stopId)}
                   />
                 ))}
-
-                {positionedVehicles.map((vehicle) => (
-                  <VehicleMarker
-                    key={vehicle.vehicleId}
-                    vehicle={vehicle} nowMs={nowMs}
-                    lineColor={vehicle.lineColor}
-                    textColor={vehicle.textColor}
-                    scale={1.65}
-                  />
+                {positionedVehicles.map(vehicle => (
+                  <VehicleMarker key={vehicle.vehicleId} vehicle={vehicle} nowMs={nowMs}
+                    lineColor={vehicle.lineColor} textColor={vehicle.textColor} />
                 ))}
-
-                </svg>
+              </svg>
             </div>
-          </div>
-        ) : showMobileDiagram ? <p className="update-caption">Itinéraire en amont non établi.</p> : null}
-      </article>
-
-      {diagramContent}
-
-      <div className="line-diagram-layout__desktop-arrival">
-        <NextArrivalCard
-          title="Prochain départ"
-          stopName={selection.stop.name}
-          arrival={nextArrival}
-          loading={state.loading}
-          error={state.error}
-          standalone
-          badge={
-            nextArrival
-              ? {
-                  label: nextArrival.lineShortName,
-                  color: nextArrival.lineColor,
-                  textColor: nextArrival.textColor
-                }
-              : fallbackBadge
-          }
-        />
+            {!positionedVehicles.length ? <p className="route-panel__message">Aucune position vérifiée.</p> : null}
+            <ul className="route-legend" aria-label="Légende des positions">
+              <li><span className="route-legend__gps" aria-hidden="true" /> GPS{measures.length ? ` · ${measures.join(" s / ")} s` : ""}</li>
+              <li><span className="route-legend__computed" aria-hidden="true" /> Position estimée par Bus Tracker{estimates.length ? ` · ${estimates.join(" s / ")} s` : ""}</li>
+            </ul>
+          </>}
+        </section>
       </div>
-
-      <div className="line-diagram-layout__desktop-arrival">
-        <NextArrivalCard
-          title={followingTitle}
-          stopName={selection.stop.name}
-          arrival={followingArrival}
-          loading={state.loading}
-          error={state.error}
-          standalone
-          loadingMessage="Recherche du départ suivant..."
-          emptyMessage="Aucun autre horaire disponible pour cet arrêt."
-          unavailableMessage="Temps réel indisponible pour le départ suivant."
-          badge={
-            followingArrival
-              ? {
-                  label: followingArrival.lineShortName,
-                  color: followingArrival.lineColor,
-                  textColor: followingArrival.textColor
-                }
-              : fallbackBadge
-          }
-        />
-      </div>
-    </section>
+    </article>
   );
 }

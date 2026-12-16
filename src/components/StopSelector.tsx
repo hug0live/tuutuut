@@ -45,6 +45,7 @@ export function StopSelector({
       </label>
 
       <div className="search-box search-box--compact">
+        <span className="search-box__icon" aria-hidden="true" />
         <input
           ref={inputRef}
           onFocus={() => setIsOpen(true)}
@@ -57,7 +58,7 @@ export function StopSelector({
             setIsOpen(true);
             onQueryChange(event.target.value);
           }}
-          placeholder={disabled ? "Choisissez d'abord une ville" : `Rechercher un arrêt ${networkLabel}`}
+          placeholder={disabled ? "Choisissez d'abord une ville" : "Nom de l’arrêt"}
           autoComplete="off"
         />
 
@@ -73,6 +74,7 @@ export function StopSelector({
 
       {!loading && !error && shouldShowResults ? (
         <div className="results-popover">
+          <p className="results-popover__title" role="status">{results.length ? `${results.length} arrêt${results.length > 1 ? "s" : ""}` : ""}</p>
           {results.length === 0 ? (
             <p className="field-empty field-empty--compact">Aucun arrêt correspondant.</p>
           ) : (
