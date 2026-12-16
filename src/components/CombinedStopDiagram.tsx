@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { useLineData, LineSubscription, type LoadedLine } from "../hooks/useLineData";
 import type { EstimatedArrival } from "../domain/arrivalEstimation";
 import { projectLineStops } from "../domain/lineProjection";
@@ -11,6 +11,7 @@ import { LoadingState } from "./LoadingState";
 import { NextArrivalCard, formatArrivalValue, formatArrivalCaption, getArrivalSourceLabel } from "./NextArrivalCard";
 import { StopMarker } from "./StopMarker";
 import { VehicleMarker } from "./VehicleMarker";
+import { revealMobileVehicle } from "./revealMobileVehicle";
 
 type CombinedStopDiagramProps = {
   selection: WatchSelection;
@@ -165,6 +166,8 @@ function dedupeRealtimeArrivals(arrivals: CombinedNextArrival[]): CombinedNextAr
 
 export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JSX.Element {
   const { selectedCity } = useAppStore();
+  const mobileDiagramFrame = useRef<HTMLDivElement>(null);
+  const lastAutoScroll = useRef(0);
   const { state, publish, nowMs } = useLineData(selection);
   const upcoming = useMemo(() => reconcilePassages(state.passages, nowMs), [state.passages, nowMs]);
   const nextByLine = selection.lines.map(({line,direction}) => upcoming.find(p =>
@@ -304,6 +307,21 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
   // One stop on the diagram alone does not establish a departure terminus.
   const departureTerminus = displayedCanonicalStops.length <= 1 && nextByLine.length > 0 &&
     nextByLine.every(p => p?.origin === true);
+  useLayoutEffect(() => {
+    const frame = mobileDiagramFrame.current;
+    if (!frame) {
+      lastAutoScroll.current = 0;
+      return;
+    }
+
+    const reveal = () => {
+      lastAutoScroll.current = revealMobileVehicle(frame, lastAutoScroll.current);
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [positionedVehicles, showMobileDiagram]);
   const terminusPositionLabel = nextByLine.some(p => p?.sourceJourney)
     ? 'Position du véhicule indisponible' : 'Véhicule non localisé';
 
@@ -511,7 +529,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
             {itineraryLabel ? <p className="update-caption">{itineraryLabel}</p> : null}
             <p className="update-caption">Position des véhicules{displayedCanonicalStops.length > 4 ? " · faites défiler le schéma →" : ""}</p>
             {positionedVehicles.length === 0 ? <p className="update-caption">Aucune position vérifiée.</p> : null}
-            <div className="line-diagram__svg-frame">
+            <div className="line-diagram__svg-frame" ref={mobileDiagramFrame}>
               <svg className="line-diagram__svg" style={displayedCanonicalStops.length <= 4 ? { minWidth: "100%" } : undefined} viewBox={`0 0 ${projection.width} ${projection.height}`} role="img">
                 <title>{`Schéma fusionné pour ${selection.stop.name} vers ${selection.directionName}`}</title>
                 <desc>{`Schéma des arrêts du réseau ${selectedCity?.networkLabel}.`}</desc>

@@ -7,6 +7,38 @@ const requireDependency = createRequire(import.meta.url);
 const root = new URL("..", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
 
+test("the mobile diagram reveals a clipped vehicle and respects manual scrolling", async () => {
+  const { revealMobileVehicle } = await loadSource("src/components/revealMobileVehicle.ts");
+  let markerLeft = 500;
+  const frame = {
+    clientWidth: 332,
+    clientLeft: 0,
+    scrollWidth: 640,
+    offset: 0,
+    get scrollLeft() { return this.offset; },
+    set scrollLeft(value) { this.offset = Math.max(0, Math.min(308, value)); },
+    getBoundingClientRect: () => ({ left: 29 }),
+    querySelectorAll: () => [{
+      getBoundingClientRect: () => ({
+        left: 29 + markerLeft - frame.scrollLeft,
+        right: 29 + markerLeft - frame.scrollLeft + 44
+      })
+    }]
+  };
+  const firstScroll = revealMobileVehicle(frame, 0);
+  assert.equal(firstScroll, 308);
+  assert.equal(revealMobileVehicle(frame, firstScroll), firstScroll);
+
+  markerLeft = 100;
+  const nextScroll = revealMobileVehicle(frame, firstScroll);
+  assert.equal(nextScroll, 0);
+
+  frame.scrollLeft = 30;
+  markerLeft = 500;
+  assert.equal(revealMobileVehicle(frame, nextScroll), nextScroll);
+  assert.equal(frame.scrollLeft, 30);
+});
+
 test("all configured networks use the shared adapter and usable catalogs", async () => {
   const [cities, adapter, ...catalogSources] = await Promise.all([
     read("src/config/cities.ts"),
