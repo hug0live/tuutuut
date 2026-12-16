@@ -9,7 +9,7 @@ const read = (path) => readFile(new URL(path, root), "utf8");
 
 test("the mobile diagram reveals a clipped vehicle and respects manual scrolling", async () => {
   const { revealMobileVehicle } = await loadSource("src/components/revealMobileVehicle.ts");
-  let markerLeft = 500;
+  let markerPositions = [265, 500];
   const frame = {
     clientWidth: 332,
     clientLeft: 0,
@@ -18,23 +18,23 @@ test("the mobile diagram reveals a clipped vehicle and respects manual scrolling
     get scrollLeft() { return this.offset; },
     set scrollLeft(value) { this.offset = Math.max(0, Math.min(308, value)); },
     getBoundingClientRect: () => ({ left: 29 }),
-    querySelectorAll: () => [{
+    querySelectorAll: () => markerPositions.map(x => ({
       getBoundingClientRect: () => ({
-        left: 29 + markerLeft - frame.scrollLeft,
-        right: 29 + markerLeft - frame.scrollLeft + 44
+        left: 29 + x - frame.scrollLeft,
+        right: 29 + x - frame.scrollLeft + 44
       })
-    }]
+    }))
   };
   const firstScroll = revealMobileVehicle(frame, 0);
-  assert.equal(firstScroll, 308);
+  assert.equal(firstScroll, 218);
   assert.equal(revealMobileVehicle(frame, firstScroll), firstScroll);
 
-  markerLeft = 100;
+  markerPositions = [100];
   const nextScroll = revealMobileVehicle(frame, firstScroll);
-  assert.equal(nextScroll, 0);
+  assert.equal(nextScroll, 94);
 
   frame.scrollLeft = 30;
-  markerLeft = 500;
+  markerPositions = [500];
   assert.equal(revealMobileVehicle(frame, nextScroll), nextScroll);
   assert.equal(frame.scrollLeft, 30);
 });
