@@ -231,6 +231,26 @@ test("arrival cards expose readable sources and keep countdowns out of live anno
   assert.doesNotMatch(render("REALTIME"), /aria-live/);
 });
 
+test("the diagram wraps long stop names and distinguishes GPS and computed markers", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { StopMarker } = await loadSource("src/components/StopMarker.tsx");
+  const { VehicleMarker } = await loadSource("src/components/VehicleMarker.tsx");
+  const name = "La Gardette - Bassens - Carbon-Blanc";
+  const label = renderToStaticMarkup(createElement(StopMarker, {
+    stop: { stopName: name, x: 72, ratio: 0 }, lineY: 110, isSelected: false
+  }));
+  assert.ok(label.includes(`<title>${name}</title>`));
+  assert.ok((label.match(/<tspan/g) ?? []).length > 1);
+  const marker = (positionType) => renderToStaticMarkup(createElement(VehicleMarker, {
+    vehicle: { vehicleId: "1", timestamp: "2026-12-16T22:00:00Z", x: 300, y: 84, positionType },
+    lineColor: "#004F9F", textColor: "#ffffff", nowMs: Date.parse("2026-12-16T22:00:10Z")
+  }));
+  assert.match(marker("GPS"), /GPS signalé.*<circle/);
+  assert.match(marker("COMPUTED"), /Position estimée par Bus Tracker.*<path d="M 0 -21/);
+  assert.doesNotMatch(marker("COMPUTED"), /<circle/);
+});
+
 test("line selector displays every selected number and preserves empty/disabled prompts", async () => {
   const { createElement } = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");

@@ -388,7 +388,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
               <svg
                 className="line-diagram__svg"
                 data-compact={displayedCanonicalStops.length <= 4}
-                viewBox={`0 0 ${projection.width} ${projection.height}`}
+                viewBox={`0 0 ${projection.width} ${projection.height + 52}`}
                 role="img"
               >
                 <title>{`Schéma vers ${selection.stop.name} · ${selection.directionName}`}</title>
