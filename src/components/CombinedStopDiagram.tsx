@@ -243,9 +243,14 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     }));
   }, [displayedCanonicalStops, nowMs, projection, state.lines, terminalCanonicalKey]);
   const vehicleCount = positionedVehicles.reduce((n,v)=>n+(v.groupSize ?? 1),0);
-  const measures = [...new Set(positionedVehicles.map(v=>Math.floor((nowMs-Date.parse(v.timestamp))/1000)))];
+  const ages = (estimated: boolean) => [...new Set(positionedVehicles
+    .filter(v => (v.positionType === "COMPUTED") === estimated)
+    .map(v => Math.floor((nowMs-Date.parse(v.timestamp))/1000)))];
+  const measures = ages(false);
+  const estimates = ages(true);
   const groupLabel = (vehicleCount>1 ? " · "+vehicleCount+" véhicules" : "") +
-    (measures.length ? " · GPS signalé il y a "+measures.join(" s / ")+" s" : "");
+    (measures.length ? " · GPS signalé il y a "+measures.join(" s / ")+" s" : "") +
+    (estimates.length ? " · Position estimée par Bus Tracker il y a "+estimates.join(" s / ")+" s" : "");
   const desktopStopLabelIds = useMemo(
     () => getVisibleStopLabelIds(projection.projectedStops, DESKTOP_STOP_LABEL_MIN_GAP, terminalCanonicalKey),
     [projection.projectedStops, terminalCanonicalKey]

@@ -100,7 +100,7 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
     async getRealtimeVehicles(lineId, directionId, anchorStopId, signal, scope, passages = []) {
       const runtime = await catalog.loadCatalog()
       if (!runtime.lineById.has(lineId)) return []
-      if (httpBoards && directionId && anchorStopId && scope && (!enabled(lineId) || runtime.archiveSha256 !== gps?.revision)) {
+      if (httpBoards && directionId && anchorStopId && scope && (import.meta.env.PROD || !enabled(lineId) || runtime.archiveSha256 !== gps?.revision)) {
         const token = generation
         const { approach } = await import('../../../engine/devGps')
         const { pollStopGps } = await import('../../../engine/httpGps')

@@ -1,6 +1,9 @@
 import { finite, text, object } from './acquisition'
 import type { LineStop, Stop } from '../domain/types'
 
+// BT estimates normally renew every 30 s. Allow one poll and delivery jitter.
+export const positionBudget = (type: unknown) => type === 'COMPUTED' ? 45000 : 60000
+
 export type XY = [number, number]
 export type Limits = { budgetMs: number; maxGapMs: number; maxSpeed: number; radius: number; errorM: number }
 export function epochNs(value: unknown) {

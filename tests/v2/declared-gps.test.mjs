@@ -60,7 +60,19 @@ test('R5 · futur, limite à 60 s et non-renouvellement', () => {
   assert.equal(read(a, at + 60000), undefined)
   const h = new DeclaredGps()
   h.update([read(a)], a.received)
-  assert.deepEqual(h.update([read(b)], at + 60000), [])
+  assert.equal(h.update([read(b)], at + 60000).length,1)
+})
+test('120 s confirm an episode but cannot extend display beyond 60 s',()=>{
+  const first=read(a),second=read(b)
+  for(const age of [98000,119999,120000]){
+    const h=new DeclaredGps()
+    const old={...first,window: first.window.map(t=>t-(age-(b.received-first.window[0])))}
+    old.vehicle={...first.vehicle,timestamp:new Date(old.window[0]).toISOString(),expiresAt:old.window[0]+60000}
+    h.update([old],old.window[0]+30000)
+    assert.deepEqual(h.update([],old.window[0]+65000,new Map([[old.vehicle.markerId,old.window[0]]])),[])
+    assert.equal(h.update([second],b.received).length,age<120000?1:0)
+    assert.deepEqual(h.update([second],second.window[0]+60000),[])
+  }
 })
 test('Rupture, saut, recul ou inversion temporelle imposent une nouvelle paire', () => {
   for (const patch of [

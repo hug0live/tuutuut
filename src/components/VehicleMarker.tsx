@@ -15,17 +15,24 @@ export function VehicleMarker({
   nowMs,
   scale = 1
 }: VehicleMarkerProps): JSX.Element {
+  const estimated = vehicle.positionType === "COMPUTED";
+  const label = estimated ? "Position estimée par Bus Tracker" : "GPS signalé";
   return (
     <g
       className="vehicle-marker"
+      data-position-type={vehicle.positionType ?? "GPS"}
       style={{
         transform: `translate(${vehicle.x}px, ${vehicle.y}px)`
       }}
     >
-      <title>{`${vehicle.vehicleId} - GPS signalé il y a ${Math.floor((nowMs - Date.parse(vehicle.timestamp))/1000)} s`}</title>
+      <title>{`${vehicle.vehicleId} - ${label} il y a ${Math.floor((nowMs - Date.parse(vehicle.timestamp))/1000)} s`}</title>
       <g transform={scale === 1 ? undefined : `scale(${scale})`}>
+        {estimated ? (
+          <path d="M 0 -21 L 21 0 L 0 21 L -21 0 Z" fill={lineColor} stroke="#fbf7ef" strokeWidth="3" />
+        ) : <>
         <circle className="vehicle-marker__ring" r="18" fill="#fbf7ef" stroke={lineColor} strokeWidth="5" />
         <circle className="vehicle-marker__core" r="8.5" fill={lineColor} />
+        </>}
         {vehicle.groupSize ? (
           <text y="4" textAnchor="middle" fill={textColor} fontSize="12">{vehicle.groupSize}</text>
         ) : <path

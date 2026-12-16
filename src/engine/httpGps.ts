@@ -2,15 +2,14 @@ import { addScheduledApproaches } from './scheduledApproach'
 import { reconcilePassages } from '../domain/reconcilePassages'
 import { transitMode } from './bindings'
 import { trackerApi, id, finite, object, text, Requests, Rejected } from './acquisition'
-import { DeclaredGps, positionDeadline } from './devGps'
-import { fresh, windowOf, instant, project, diagnosticPath, type XY } from './motion'
+import { DeclaredGps, confirmationBudget, positionDeadline } from './devGps'
+import { positionBudget, fresh, windowOf, instant, project, diagnosticPath, type XY } from './motion'
 import { permitted } from './forecasts'
 import { active, buildDateFromSeconds, dateKey, invalidTrips, serviceDayBase } from './schedule'
 import type { CatalogRuntime } from '../services/api/catalogRuntime'
 import type { LineStop, RealtimePassage, VehiclePosition } from '../domain/types'
 
 const http = new Requests(trackerApi)
-const budget = 60000
 const sessions = new WeakMap<object, { runtime: CatalogRuntime; history: DeclaredGps }>()
 let suspended = false
 
@@ -151,7 +150,8 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
       raw.partial || raw.delta || !Array.isArray(raw.calls) || !raw.calls.length || !object(raw.position)) return
   const p = raw.position
   const window = windowOf(p.recordedAt)
-  if (p.type !== 'GPS' || p.atStop !== false || !fresh(window, now, budget) || !window ||
+  const budget = positionBudget(p.type)
+  if ((p.type !== 'GPS' && p.type !== 'COMPUTED') || p.atStop !== false || !fresh(window, now, budget) || !window ||
       !finite(p.latitude) || !finite(p.longitude) || Math.abs(p.latitude)>90 || Math.abs(p.longitude)>180) return
   const calls = raw.calls
   const refs: string[] = []
@@ -173,10 +173,10 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   if (!object(targetCall) || !permitted(targetCall, 'departure') || !serviceMatches(runtime,passage,raw,targetCall,now)) return
   const expected = instant(targetCall.expectedTime)
   if (!(expected > now)) return
-  const nextId = refs[0]!
-  const next = stops.findIndex(s => s.stopId === nextId)
+  let nextId = refs[0]!
+  let next = stops.findIndex(s => s.stopId === nextId)
   if (next < 1 || stops.filter(s=>s.stopId === nextId).length !== 1) return
-  const previous = stops[next-1]!
+  let previous = stops[next-1]!
   const path = coordinates(pathValue)
   if (path.length < 2) return
   const pos: XY = [p.longitude,p.latitude]
@@ -207,8 +207,20 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
     const stop = runtime.stopById.get(stopId)
     return finite(stop?.lon) && finite(stop?.lat) ? along([stop.lon,stop.lat],45) : undefined
   }
-  const s = along(pos,25), a = stopDistance(previous.stopId), b = stopDistance(nextId), end = stopDistance(target)
-  if (s === undefined || a === undefined || b === undefined || end === undefined ||
+  const s = along(pos,25), end = stopDistance(target)
+  let a = stopDistance(previous.stopId), b = stopDistance(nextId)
+  // The list of upcoming calls can advance before BT renews its fix.
+  // Walk only the ordered, uniquely projected approach to the selected stop.
+  if (s === undefined || a === undefined || b === undefined || a >= b) return
+  while (s < a && next > 1) {
+    next--
+    nextId = previous.stopId
+    previous = stops[next-1]!
+    b = a
+    a = stopDistance(previous.stopId)
+    if (a === undefined || a >= b) return
+  }
+  if (end === undefined ||
       !(a < s && s < b && b <= end)) return
   // Only the occupied segment and remaining approach need to lie on the
   // published shape. Already passed stops may have different platform geometry.
@@ -220,10 +232,10 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   }
   // A measured position is not a prediction of when the vehicle crosses the stop.
   // Recheck remaining calls and geometry on each poll; never extrapolate.
-  const expiresAt = Math.min(positionDeadline(window[0],end-s), expected, passage.expiresAt ?? 0)
+  const expiresAt = Math.min(window[0]+budget, positionDeadline(window[0],end-s), expected, passage.expiresAt ?? 0)
   if (!(expiresAt > now)) return
   const trip = raw.journeyRef
-  const vehicle: VehiclePosition = { vehicleId: String(raw.vehicle.id), markerId: src.marker,
+  const vehicle: VehiclePosition = { positionType: p.type, vehicleId: String(raw.vehicle.id), markerId: src.marker,
     lineId: passage.lineId, directionId: passage.directionId, timestamp: new Date(window[0]).toISOString(),
     expiresAt, stopIdPrevious: previous.stopId, stopIdNext: nextId, progressBetweenStops: (s-a)/(b-a) }
   return { vehicle, episode: JSON.stringify([src.networkId,src.lineId,src.marker,trip,raw.serviceDate,raw.direction,raw.pathRef,target]),
@@ -239,6 +251,7 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
   const rows = passages.filter(p=>p.sourceType==='BOARD' && p.sourceJourney && confirmed.has(p.sourceJourney) &&
     (p.expiresAt ?? 0)>Date.now())
   const queue = rows.filter(p=>rows.filter(r=>r.sourceJourney?.marker===p.sourceJourney?.marker).length===1)
+  const unchanged = new Map<string, number>()
   const points: NonNullable<ReturnType<typeof observation>>[] = []
   const routes: { passage: RealtimePassage; stops: LineStop[] }[] = []
   const controller = new AbortController()
@@ -254,8 +267,10 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
         const candidates = courseApproaches(runtime,row,d,Date.now())
         if (!candidates.length) continue
         let actual = commonApproach(candidates)
-        if (object(d) && object(d.position) && d.position.type === 'GPS' &&
-            fresh(windowOf(d.position.recordedAt),Date.now(),budget)) {
+        const pos = object(d) && object(d.position) ? d.position : undefined
+        const window = windowOf(pos?.recordedAt)
+        if (pos && (pos.type === 'GPS' || pos.type === 'COMPUTED') &&
+            fresh(window,Date.now(),positionBudget(pos.type))) {
           const path = await http.get(endpoint+'/paths',key,5000,combined)
           const now = Date.now()
           const checked = candidates.flatMap(stops => {
@@ -270,6 +285,8 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
             if (point) points.push(point)
           }
         }
+        if (window && pos?.type === 'GPS' && pos.atStop === false && fresh(window,Date.now(),confirmationBudget) &&
+            !fresh(window,Date.now(),positionBudget(pos.type))) unchanged.set(src.marker, window[0])
         if (actual.length > 1) routes.push({passage:row,stops:actual})
       } catch (error) {
         if (error instanceof Error && /^HTTP_(401|403)$/.test(error.message)) {
@@ -285,7 +302,7 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
     await Promise.all([read(),read()])
     if (combined.aborted || suspended) throw new Rejected('Suivi GPS indisponible')
     const now = Date.now()
-    return Object.assign(history.update(points,now), {
+    return Object.assign(history.update(points,now,unchanged), {
       lineStops: stops,
       courseRoutes: routes.filter(r => (r.passage.expiresAt ?? 0)>now && instant(r.passage.expectedAt)>now),
     })

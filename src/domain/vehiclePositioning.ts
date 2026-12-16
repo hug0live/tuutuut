@@ -1,4 +1,4 @@
-import { fresh, windowOf } from '../engine/motion'
+import { fresh, windowOf, positionBudget } from '../engine/motion'
 import { getProjectedStopById, type LineProjection } from "./lineProjection";
 import type { VehiclePosition } from "./types";
 
@@ -12,7 +12,7 @@ export type PositionedVehicle = VehiclePosition & {
 const BASE_OFFSET_Y = -26;
 
 export function isVehicleFresh(vehicle: VehiclePosition, nowMs: number): boolean {
-  return fresh(windowOf(vehicle.timestamp,vehicle.clockErrorMs),nowMs,60000)
+  return fresh(windowOf(vehicle.timestamp,vehicle.clockErrorMs),nowMs,positionBudget(vehicle.positionType))
     && (vehicle.expiresAt===undefined || nowMs<vehicle.expiresAt);
 }
 
@@ -69,7 +69,8 @@ export function positionVehicles(vehicles: VehiclePosition[], projection: LinePr
   const positionedVehicles: PositionedVehicle[] = [];
   for (const vehicle of rawVehicles) {
     const previous = positionedVehicles.at(-1);
-    if (previous && previous.x === vehicle.x && previous.lineId === vehicle.lineId) {
+    if (previous && previous.x === vehicle.x && previous.lineId === vehicle.lineId &&
+        previous.positionType === vehicle.positionType) {
       previous.groupSize = (previous.groupSize ?? 1) + 1;
     } else {
       positionedVehicles.push(vehicle);

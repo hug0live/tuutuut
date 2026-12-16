@@ -1,7 +1,7 @@
 import { trackerApi, finite, object, text, Rejected, Requests, type Candidate } from './acquisition'
 import { Feed, type Binding } from './bindings'
 import { permitted } from './forecasts'
-import { fresh, instant, project, windowOf, type XY } from './motion'
+import { positionBudget, fresh, instant, project, windowOf, type XY } from './motion'
 import { active, buildDateFromSeconds, dateKey, invalidTrips, serviceDayBase } from './schedule'
 import type { CatalogRuntime } from '../services/api/catalogRuntime'
 import type { LineStop, VehiclePosition } from '../domain/types'
@@ -14,6 +14,7 @@ const api = trackerApi
 const feed = new Feed(api)
 const details = new Requests(api)
 const budget = 60000
+export const confirmationBudget = 120000
 const radius = 15
 const margin = 30
 const maxSpeed = 25
@@ -219,15 +220,20 @@ type Point = NonNullable<ReturnType<typeof observation>>
 export class DeclaredGps {
   private previous = new Map<string, Point>()
   private accepted = new Set<string>()
-  update(points: Point[], now: number) {
+  update(points: Point[], now: number, unchanged = new Map<string, number>()) {
     const next = new Map<string, Point>()
     const visible: VehiclePosition[] = []
     const accepted = new Set<string>()
+    // A repeated, expired fix can confirm the next measurement, never render.
+    for (const [id,prev] of this.previous) {
+      if (prev.vehicle.markerId && unchanged.get(prev.vehicle.markerId) === prev.window[0] &&
+          fresh(prev.window,now,confirmationBudget)) next.set(id,prev)
+    }
     for (const point of points) {
       const { vehicle, window, episode, lat, lon, s } = point
       const id = vehicle.vehicleId
       if (
-        !fresh(window, now, budget) ||
+        !fresh(window, now, positionBudget(vehicle.positionType)) ||
         now >= vehicle.expiresAt! ||
         points.some(
           (q) =>
@@ -236,8 +242,12 @@ export class DeclaredGps {
         )
       )
         continue
+      if (vehicle.positionType === 'COMPUTED') {
+        visible.push(vehicle)
+        continue
+      }
       const prev = this.previous.get(id)
-      if (prev?.episode === episode && fresh(prev.window, now, budget)) {
+      if (prev?.episode === episode && fresh(prev.window, now, confirmationBudget)) {
         const elapsed = window[0] - prev.window[1]
         if (window[0] === prev.window[0] && window[1] === prev.window[1]) {
           if (prev.lat !== lat || prev.lon !== lon) continue

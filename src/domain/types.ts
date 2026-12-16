@@ -51,6 +51,7 @@ export type LineStop = {
 export type VehicleStatus = "IN_TRANSIT" | "STOPPED" | "UNKNOWN";
 
 export type VehiclePosition = {
+  positionType?: "GPS" | "COMPUTED";
   markerId?: string;
   vehicleId: string;
   lineId: string;

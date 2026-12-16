@@ -168,6 +168,13 @@ test('T1 Perrache: a platform change after the target does not invalidate two GP
  assert.equal(rows.length,1)
  assert.equal(rows[0].vehicleId,String(samples[1].detail.vehicle.id))
  assert.ok(api.isVehicleVisible(rows[0],new Set(rows.courseRoutes[0].stops.map(s=>s.stopId)),'32103',Date.now()))
+ // BT has advanced the calls by one platform while the recorded fix
+ // still lies between Hôtel Région and Sainte-Blandine.
+ const upstream=await run(d=>d.calls.shift())
+ assert.equal(upstream.length,1)
+ assert.equal(upstream[0].stopIdPrevious,'34875')
+ assert.equal(upstream[0].stopIdNext,'34836')
+ assert.equal((await run(d=>{d.calls.shift();d.position.latitude+=0.1})).length,0)
  for(const index of [0,1,2]){
   const rejected=await run(d=>{d.calls[index].stopRef=d.calls[11].stopRef})
   assert.equal(rejected.length,0)
@@ -196,4 +203,46 @@ test('Stalingrad: the first trip starts at Le Haillan and must not hide tram 251
  const route=rows.courseRoutes.find(r=>r.passage.sourceJourney.marker===samples[0].detail.id).stops
  assert.equal(route[0].stopId,'7337')
  assert.ok(lib.isVehicleVisible(vehicle,new Set(route.map(s=>s.stopId)),'3711',Date.now()))
+})
+
+test('COMPUTED is an identified BT estimate, distinct from GPS and never extrapolated',async ctx=>{
+ const clock=Date.now,fetch=globalThis.fetch
+ ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
+ const lib=await production()
+ const [v]=await replay(lib,runtime,d=>{d.position.type='COMPUTED'})
+ assert.equal(v.positionType,'COMPUTED')
+ const at=Date.parse(v.timestamp)
+ assert.equal(lib.isVehicleFresh(v,at+45000),false)
+ assert.ok(lib.isVehicleFresh(v,Date.now()))
+ const unknown=await replay(await production(),runtime,d=>{d.position.type='UNKNOWN'})
+ assert.equal(unknown.length,0)
+})
+test('two watches share BT detail and shape across a stale repeat and a 60 s renewal', async ctx=>{
+ const clock=Date.now,fetch=globalThis.fetch
+ ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
+ const {samples,path,line,stops,timetable}=JSON.parse(readFileSync('tests/v2/fixtures/tcl-perrache-20261215.json'))
+ const rt={lineById:new Map([[line.id,line]]),stopById:new Map(stops.map(s=>[s.id,s])),theoreticalTimetables:timetable}
+ const lib=await production(), scopes=[{},{}]
+ const start=Date.parse(samples[0].detail.position.recordedAt)
+ let details=0,paths=0
+ for(const seconds of [35,70,95]){
+  const raw=structuredClone(samples[seconds===95?1:0].detail)
+  if(seconds===95)raw.position.recordedAt=new Date(start+60000).toISOString()
+  Date.now=()=>start+seconds*1000
+  globalThis.fetch=async url=>{
+   if(url.endsWith('/paths')){paths++;return Response.json(path)}
+   details++;return Response.json(raw)
+  }
+  const results=await Promise.all(scopes.map((scope,i)=>{
+   const call=raw.calls[i+1]
+   const row={sourceType:'BOARD',lineId:line.id,physicalStopId:call.stopRef.split(':').at(-1),
+     directionId:'0',destination:raw.destination,expectedAt:call.expectedTime,plannedAt:call.aimedTime,
+     expiresAt:Date.now()+60000,sourceJourney:{marker:raw.id,lineId:raw.lineId,networkId:raw.networkId,
+       networkRef:'TCL',stopRef:call.stopRef}}
+   return lib.pollStopGps(rt,[],[row],scope)
+  }))
+  for(const rows of results)assert.equal(rows.length,seconds===95?1:0)
+ }
+ assert.equal(details,3)
+ assert.equal(paths,2)
 })
