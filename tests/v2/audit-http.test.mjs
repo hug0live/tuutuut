@@ -246,3 +246,32 @@ test('two watches share BT detail and shape across a stale repeat and a 60 s ren
  assert.equal(details,3)
  assert.equal(paths,2)
 })
+
+test('BR60 real board forecasts qualify only for the selected Perrache platform', async ctx => {
+ const clock = Date.now, fetch = globalThis.fetch
+ ctx.after(() => { Date.now = clock; globalThis.fetch = fetch })
+ const { network, board, alert, line } = JSON.parse(readFileSync('tests/v2/fixtures/tcl-br60-20261217.json'))
+ Date.now = () => Date.parse(board.at) + 1000
+ const stop = 'stop-group:station:S20152'
+ const rt = {
+  lineById: new Map([[line.id, line]]),
+  logicalStopMemberIdsById: new Map([[stop, ['10352', '47216']]]),
+  physicalStopParentById: new Map([['10352', 'S20152'], ['47216', 'S20152']]),
+ }
+ const run = async data => {
+  const lib = await production()
+  globalThis.fetch = async url => Response.json(url.includes('/networks/') ? network : url.endsWith('/alerts') ? alert : data)
+  return lib.httpPassages(rt, 91, line.id, stop, '1', [line.id])
+ }
+ const rows = await run(board)
+ assert.equal(rows.reception.status, 'OK')
+ assert.deepEqual(rows.map(row => [row.physicalStopId, row.destination, row.expectedAt]), [
+  ['10352', 'Perrache', '2026-12-17T16:23:53+01:00'],
+  ['10352', 'Perrache', '2026-12-17T16:46:53+01:00'],
+ ])
+ const wrongPlatform = structuredClone(board)
+ wrongPlatform.stop.stopPoints = wrongPlatform.stop.stopPoints.filter(point => !point.ref.endsWith(':10352'))
+ const rejected = await run(wrongPlatform)
+ assert.equal(rejected.reception.status, 'INVALID')
+ assert.equal(rejected.length, 0)
+})

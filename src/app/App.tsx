@@ -613,7 +613,7 @@ function CityDashboard(): JSX.Element {
               <h1>Vos prochains départs</h1>
 
             </div>
-            <button type="button" className="ghost-button" onClick={() => {
+            <button type="button" className="ghost-button dashboard-heading__manage" onClick={() => {
               setIsMobileMenuOpen(true);
               searchRef.current?.focus();
             }}>

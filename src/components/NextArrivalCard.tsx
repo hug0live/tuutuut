@@ -85,7 +85,7 @@ export function formatArrivalCaption(
 
   const dayPrefix = departureDayPrefix(arrival.expectedAt);
   if (arrival.sourceType === "THEORETICAL") {
-    return `${dayPrefix}Horaire théorique à ${formatExpectedTime(arrival.expectedAt)}`;
+    return dayPrefix.slice(0, -3);
   }
 
   if (arrival.sourceType === "BOARD" && arrival.plannedAt) {
@@ -118,6 +118,7 @@ export function NextArrivalCard({
   const arrivalSourceLabel = getArrivalSourceLabel(arrival);
   const isRealtime = arrival?.sourceType === "REALTIME" || arrival?.sourceType === "BOARD";
   const isTheoretical = arrival?.sourceType === "THEORETICAL";
+  const caption = formatArrivalCaption(arrival, loading, error, loadingMessage, emptyMessage, unavailableMessage);
 
   return (
     <aside
@@ -155,9 +156,7 @@ export function NextArrivalCard({
 
         <strong className="next-arrival-card__value">{formatArrivalValue(arrival, loading, error)}</strong>
       </div>
-      <p className="next-arrival-card__caption">
-        {formatArrivalCaption(arrival, loading, error, loadingMessage, emptyMessage, unavailableMessage)}
-      </p>
+      {caption ? <p className="next-arrival-card__caption">{caption}</p> : null}
       {stopName ? <p className="next-arrival-card__stop">à {stopName}</p> : null}
     </aside>
   );

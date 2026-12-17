@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { useLineData, LineSubscription, type LoadedLine } from "../hooks/useLineData";
+import { useLineData, LineSubscription, boardReceptionErrors, type LoadedLine } from "../hooks/useLineData";
 import type { EstimatedArrival } from "../domain/arrivalEstimation";
 import { projectLineStops } from "../domain/lineProjection";
 import { reconcilePassages } from "../domain/reconcilePassages";
@@ -188,8 +188,14 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     const status = r.status==="ERROR" ? "erreur de connexion" : r.status==="PARTIAL" ? "partielle"
       : r.status==="INVALID" ? "données non exploitables" : "tableau indisponible";
     return prefix+status+(time ? " · dernière réception "+formatTime(time) : "");
-  }).join(" / ") || (state.loading ? "En attente" : "indisponible");
-  const notices = [state.error,state.liveNotice].filter(Boolean).join(" / ");
+  }).join(" / ");
+  // The reception badge already describes errors from the departure board.
+  const notices = state.lines.flatMap(row => {
+    const status = row.reception?.status;
+    const boardError = status && status !== "OK" ? boardReceptionErrors[status] : null;
+    const details = row.error?.split(" · ").filter(message => message !== boardError);
+    return details?.length ? [`${row.line.shortName} · ${details.join(" · ")}`] : [];
+  }).join(" / ");
   const projection = useMemo(() => projectLineStops(displayedCanonicalStops), [displayedCanonicalStops]);
 
   const lineBadges = useMemo(
@@ -339,7 +345,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
             <p className="direction-caption">Vers {selection.directionName}</p>
           </div>
         </div>
-        <p className="receipt" data-status={receiptStatus}>Réception {receipt}</p>
+        {receipt ? <p className="receipt" data-status={receiptStatus}>Réception {receipt}</p> : null}
       </header>
 
       {notices && !routeUnavailable ? <div className="inline-warning" role="status">{notices}</div> : null}
@@ -388,7 +394,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
               <svg
                 className="line-diagram__svg"
                 data-compact={displayedCanonicalStops.length <= 4}
-                viewBox={`0 0 ${projection.width} ${projection.height + 52}`}
+                viewBox={`0 32 ${projection.width} ${projection.height + 20}`}
                 role="img"
               >
                 <title>{`Schéma vers ${selection.stop.name} · ${selection.directionName}`}</title>

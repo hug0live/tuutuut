@@ -21,6 +21,13 @@ type Subscriber = {
   publish: (result: LoadedLine) => void
 }
 
+export const boardReceptionErrors = {
+  ERROR: 'Erreur de réception Bus Tracker',
+  PARTIAL: 'Réception partielle Bus Tracker',
+  INVALID: 'Données reçues non exploitables',
+  UNAVAILABLE: 'Tableau Bus Tracker non disponible pour cet arrêt',
+} satisfies Record<Exclude<BoardReception['status'], 'OK'>, string>
+
 function reason(error: unknown) {
   return error instanceof Error ? error.message : 'Données indisponibles'
 }
@@ -101,10 +108,7 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
       if (passages.reception) {
         result.reception = {...passages.reception, receivedAt:passages.reception.receivedAt ?? last.current?.reception?.receivedAt ?? null}
         result.updatedAt = result.reception.receivedAt
-        if (result.reception.status === 'ERROR') result.error = 'Erreur de réception Bus Tracker'
-        else if (result.reception.status === 'PARTIAL') result.error = 'Réception partielle Bus Tracker'
-        else if (result.reception.status === 'INVALID') result.error = 'Données reçues non exploitables'
-        else if (result.reception.status === 'UNAVAILABLE') result.error = 'Tableau Bus Tracker non disponible pour cet arrêt'
+        if (result.reception.status !== 'OK') result.error = boardReceptionErrors[result.reception.status]
       }
       if (!clockStable()) throw new Error('Horloge à vérifier')
       if (!subscription.current && adapter.watchBoard) {
@@ -194,9 +198,5 @@ export function useLineData(selection: WatchSelection) {
   }, [deadline, nowMs])
   const error =
     lines.flatMap((row) => (row.error ? [row.line.shortName + ' · ' + row.error] : [])).join(' / ') || null
-  const liveNotice = lines.filter(row => row.reception?.status === 'OK' &&
-    !row.passages.some(p=>(p.sourceType==='BOARD'||p.sourceType==='REALTIME') && Date.parse(p.expectedAt)>nowMs && (p.expiresAt??0)>nowMs) &&
-    !row.vehicles.some(v=>(v.expiresAt??0)>nowMs && nowMs-Date.parse(v.timestamp)<60000))
-    .map(row=>row.line.shortName+' · Temps réel non disponible').join(' / ') || null
-  return { publish, nowMs, state: { lines, passages, error, liveNotice, loading: !lines.length } }
+  return { publish, nowMs, state: { lines, passages, error, loading: !lines.length } }
 }

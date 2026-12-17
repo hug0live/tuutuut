@@ -349,3 +349,18 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 @media (max-width: 350px) {
   .departure-board { grid-template-columns: minmax(0, 1fr); }
 }
+
+@media (max-width: 760px) {
+  .app-navbar, .dashboard-panel, .app-footer { padding-inline: 10px; }
+  .app-navbar__main { min-height: 56px; margin-inline: -10px; padding-inline: 10px; }
+  .app-navbar__panel { padding-block: 10px; gap: 10px; }
+  .app-navbar__controls, .dashboard-stack { gap: 10px; }
+  .dashboard-panel { padding-top: 13px; }
+  .dashboard-heading { margin-bottom: 10px; }
+  .dashboard-heading__manage { display: none; }
+  .stop-board__header, .stop-board__body { padding: 9px; gap: 8px; }
+  .next-arrival-card { padding: 8px; }
+  .next-arrival-card__time { margin-block: 5px 3px; }
+  .route-panel__header { padding: 7px 8px 0; gap: 2px 6px; }
+  .route-panel__message, .route-legend { padding: 5px 8px; }
+}

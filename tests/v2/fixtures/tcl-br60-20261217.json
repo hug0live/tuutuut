@@ -1,0 +1,167 @@
+{
+  "network": {
+    "id": 91,
+    "ref": "TCL",
+    "countryCode": "FR",
+    "timezone": "Europe/Paris",
+    "lines": [
+      {
+        "id": 9578,
+        "references": [],
+        "number": "BR60",
+        "girouetteNumber": null,
+        "cartridgeHref": "https://storage.googleapis.com/bus-tracker-assets/line-cartridges/tcl/2025/BR60.svg",
+        "color": "FEDC00",
+        "textColor": "000000",
+        "type": null,
+        "sortOrder": null,
+        "archivedAt": "2026-08-30T23:00:00Z",
+        "onlineMarkerCount": 0,
+        "onlineVehicleCount": 0
+      },
+      {
+        "id": 38724,
+        "references": [
+          "TCL:Line:BR60"
+        ],
+        "number": "BR60",
+        "girouetteNumber": null,
+        "cartridgeHref": "https://storage.googleapis.com/bus-tracker-assets/line-cartridges/tcl/2026/BR60.svg",
+        "color": "F59C00",
+        "textColor": "000000",
+        "type": "BUS",
+        "sortOrder": 170600,
+        "archivedAt": null,
+        "onlineMarkerCount": 2,
+        "onlineVehicleCount": 2
+      }
+    ]
+  },
+  "board": {
+    "at": "2026-12-17T15:13:31.393237061Z",
+    "stop": {
+      "networkId": 91,
+      "ref": "TCL:StopArea:S20152",
+      "stopPoints": [
+        {
+          "ref": "TCL:StopPoint:10352"
+        },
+        {
+          "ref": "TCL:StopPoint:23472"
+        },
+        {
+          "ref": "TCL:StopPoint:23473"
+        },
+        {
+          "ref": "TCL:StopPoint:47216"
+        }
+      ]
+    },
+    "departures": [
+      {
+        "stopRef": "TCL:StopPoint:47216",
+        "stopName": "Leclerc - Général Frère",
+        "wheelchairAccessible": true,
+        "aimedTime": "2026-12-17T16:21:00+01:00",
+        "expectedTime": "2026-12-17T16:21:00+01:00",
+        "callStatus": "SCHEDULED",
+        "realtime": true,
+        "origin": false,
+        "destination": "Debourg",
+        "tracked": true,
+        "atStop": false,
+        "journeyId": "TCL:KEOLIS_LYON:VehicleTracking:KEOLIS_LYONx2740",
+        "lineId": 38724,
+        "lineNetworkId": 91,
+        "vehicleNumber": "2740",
+        "voitureNumber": "01",
+        "vehicleType": "BUS"
+      },
+      {
+        "stopRef": "TCL:StopPoint:10352",
+        "stopName": "Leclerc - Général Frère",
+        "wheelchairAccessible": true,
+        "aimedTime": "2026-12-17T16:24:00+01:00",
+        "expectedTime": "2026-12-17T16:23:53+01:00",
+        "callStatus": "SCHEDULED",
+        "realtime": true,
+        "origin": false,
+        "destination": "Perrache",
+        "tracked": false,
+        "atStop": false,
+        "lineId": 38724,
+        "lineNetworkId": 91
+      },
+      {
+        "stopRef": "TCL:StopPoint:47216",
+        "stopName": "Leclerc - Général Frère",
+        "wheelchairAccessible": true,
+        "aimedTime": "2026-12-17T16:41:00+01:00",
+        "expectedTime": "2026-12-17T16:41:00+01:00",
+        "callStatus": "SCHEDULED",
+        "realtime": true,
+        "origin": false,
+        "destination": "Debourg",
+        "tracked": false,
+        "atStop": false,
+        "lineId": 38724,
+        "lineNetworkId": 91
+      },
+      {
+        "stopRef": "TCL:StopPoint:10352",
+        "stopName": "Leclerc - Général Frère",
+        "wheelchairAccessible": true,
+        "aimedTime": "2026-12-17T16:45:00+01:00",
+        "expectedTime": "2026-12-17T16:46:53+01:00",
+        "callStatus": "SCHEDULED",
+        "realtime": true,
+        "origin": false,
+        "destination": "Perrache",
+        "tracked": false,
+        "atStop": false,
+        "lineId": 38724,
+        "lineNetworkId": 91
+      }
+    ]
+  },
+  "alert": {
+    "items": [],
+    "at": "2026-12-17T15:13:02.595683105Z"
+  },
+  "line": {
+    "id": "BR60",
+    "routeType": "700",
+    "patterns": [
+      {
+        "directionId": "0",
+        "headsign": "Debourg",
+        "stopIds": [
+          "50480",
+          "10854",
+          "47216",
+          "10902",
+          "10351",
+          "11317",
+          "10476",
+          "1954",
+          "46190"
+        ]
+      },
+      {
+        "directionId": "1",
+        "headsign": "Perrache",
+        "stopIds": [
+          "46190",
+          "1955",
+          "10477",
+          "11318",
+          "10350",
+          "10903",
+          "10352",
+          "10855",
+          "50480"
+        ]
+      }
+    ]
+  }
+}
