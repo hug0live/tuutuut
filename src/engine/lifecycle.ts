@@ -1,5 +1,6 @@
+import { boardValidity, boardFutureToleranceMs } from './boardTiming'
 import { finite, id, object, text, type Json } from './acquisition'
-import { Tracks, windowOf, fresh, diagnosticPath, project, instant, type Limits, type XY } from './motion'
+import { Tracks, windowOf, diagnosticPath, project, instant, type Limits, type XY } from './motion'
 import { assess, type Evidence, type Corridor } from './verification'
 import { departures, permitted, type Forecast } from './forecasts'
 import { dateKey } from './schedule'
@@ -219,6 +220,7 @@ export class LiveSession {
   private points = new Map<string, { expires: number; proof: Evidence }>()
   private board: Forecast[] = []
   private boardTime = -Infinity
+  private boardReceivedAt?: number
   private lastNow = -Infinity
   constructor(readonly route: Corridor) {
     this.details = new Details(route.networkId, route.limits)
@@ -358,9 +360,11 @@ export class LiveSession {
   }
   updateBoard(board: Json, ref: string, now: number) {
     const at = instant(board.at)
-    if (!fresh(windowOf(board.at), now, this.route.limits.budgetMs) ||
+    const receivedAt = at === this.boardTime ? this.boardReceivedAt : now
+    if (boardValidity(board.at, now, this.route.limits.budgetMs, receivedAt).result !== 'OK' ||
         board.stopPointRef !== ref || at < this.boardTime) return
     this.boardTime = at
+    this.boardReceivedAt = receivedAt ?? now
     this.board = departures(
       board,
       this.route.networkId,
@@ -368,6 +372,7 @@ export class LiveSession {
       ref,
       now,
       this.route.limits.budgetMs,
+      undefined, undefined, this.boardReceivedAt,
     )
   }
   current(now: number) {
@@ -394,7 +399,7 @@ export function linkedDirection(bindings: Map<string, string>, path: string, dec
 }
 export function presentation(rows: { source: 'BT' | 'GTFS'; time: string; at?: string }[], now: number) {
   return rows
-    .filter((r) => instant(r.time) > now && (r.source === 'GTFS' || (text(r.at) && instant(r.at) <= now)))
+    .filter((r) => instant(r.time) > now && (r.source === 'GTFS' || ((windowOf(r.at)?.[1] ?? Infinity) <= now + boardFutureToleranceMs)))
     .map((r) => ({
       source: r.source,
       label: r.source === 'BT' ? 'Prévision Bus Tracker' : 'Horaire théorique',

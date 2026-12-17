@@ -77,3 +77,18 @@ test('disabled outside dev',async()=>{
   assert.throws(()=>stream.connect(),/DEV_ONLY/)
   assert.equal(sockets.length,0)
 })
+
+test('socket admission shares the board tolerance and first receipt expiry',()=>{
+  const {stream,read,sockets,frame,tick}=setup(profiles[0])
+  stream.connect()
+  const s=sockets[0]
+  s.onopen()
+  frame.data.at=iso(2000)
+  s.emit(frame)
+  assert.equal(read()[0]?.expiresAt, now+60000)
+  tick(59000)
+  s.emit({...frame,sequence:6})
+  assert.equal(read()[0]?.expiresAt, now+60000)
+  tick(60000)
+  assert.equal(read().length,0)
+})

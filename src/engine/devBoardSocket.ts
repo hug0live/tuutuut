@@ -1,6 +1,7 @@
 import { readBoard } from './btBoard'
 import { object, text, Rejected, type Json } from './acquisition'
-import { fresh, windowOf, epochNs } from './motion'
+import { epochNs } from './motion'
+import { boardValidity } from './boardTiming'
 import type { Access, Board } from './access'
 import type { Binding } from './bindings'
 
@@ -10,11 +11,12 @@ type Transport = {
   open: () => WebSocket
   subscribe: (socket: WebSocket) => void
 } & ({ citationArea: string } | { decode: (raw: unknown) => unknown })
-type Platform = Omit<Board, 'data' | 'revision'>
+type Platform = Omit<Board, 'data' | 'revision' | 'receivedAt'>
 
 export class DevelopmentBoardSocket {
   private socket?: WebSocket | undefined
   private snapshot?: Json | undefined
+  private receivedAt = 0
   private lastRead = -Infinity
   readonly access: Access
 
@@ -32,10 +34,10 @@ export class DevelopmentBoardSocket {
         if (
           !this.validTime(now) ||
           !this.snapshot ||
-          !fresh(windowOf(this.snapshot.at), now, platform.budget)
+          boardValidity(this.snapshot.at, now, platform.budget, this.receivedAt).result !== 'OK'
         )
           return
-        return { ...platform, data: this.snapshot, revision: link.revision }
+        return { ...platform, data: this.snapshot, receivedAt: this.receivedAt, revision: link.revision }
       },
     }
   }
@@ -109,7 +111,7 @@ export class DevelopmentBoardSocket {
             !object(f) ||
             f.stopPointRef !== platform.ref ||
             !Array.isArray(f.departures) ||
-            !fresh(windowOf(f.at), now, platform.budget)
+            boardValidity(f.at, now, platform.budget).result !== 'OK'
           )
             return withdraw()
           if (this.snapshot) {
@@ -123,6 +125,7 @@ export class DevelopmentBoardSocket {
             if (current === previous) return
           }
           this.snapshot = f
+          this.receivedAt = now
           this.changed()
           return
         }
@@ -143,13 +146,14 @@ export class DevelopmentBoardSocket {
           !object(f.data) ||
           f.data.stopPointRef !== platform.ref ||
           !Array.isArray(f.data.departures) ||
-          !fresh(windowOf(f.data.at), now, platform.budget) ||
+          boardValidity(f.data.at, now, platform.budget).result !== 'OK' ||
           (this.snapshot && epochNs(f.data.at)! < epochNs(this.snapshot.at)!)
         ) {
           withdraw()
           return
         }
         sequence = f.sequence
+        if (!this.snapshot || epochNs(f.data.at) !== epochNs(this.snapshot.at)) this.receivedAt = now
         this.snapshot = f.data
         this.changed()
       } catch {

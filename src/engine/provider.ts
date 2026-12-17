@@ -108,7 +108,7 @@ export class QualifiedProvider {
       !text(board.destination)
     )
       return []
-    return departures(board.data, this.network, link.lineId, board.ref, now, board.budget, board.destination)
+    return departures(board.data, this.network, link.lineId, board.ref, now, board.budget, board.destination, undefined, board.receivedAt)
       .filter((x) => x.source === 'BT')
       .map((x) => ({
         lineId,

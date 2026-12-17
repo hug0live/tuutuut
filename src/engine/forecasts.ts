@@ -1,5 +1,6 @@
 import { object, text, type Json } from './acquisition'
-import { instant, fresh, windowOf } from './motion'
+import { instant } from './motion'
+import { boardValidity } from './boardTiming'
 import { occurrence } from './bindings'
 export type Mode = 'arrival' | 'departure'
 export function permitted(call: Json, mode: Mode) {
@@ -32,11 +33,13 @@ export function departures(
   budget: number,
   destination?: string,
   noteRejection?: (code: string) => void,
+  receivedAt?: number,
 ): Forecast[] {
   const at = board.at
+  const validity = boardValidity(at, now, budget, receivedAt)
   if (
     !text(at) ||
-    !fresh(windowOf(at), now, budget) ||
+    validity.result !== 'OK' ||
     !text(stopRef) ||
     board.stopPointRef !== stopRef ||
     !Array.isArray(board.departures)
@@ -44,7 +47,7 @@ export function departures(
     noteRejection?.('FORECAST_BOARD_INVALID')
     return []
   }
-  const expires = instant(at) + budget
+  const expires = validity.expiresAt!
   // Resolve contradictions before dropping withdrawals. Neither list order nor
   // a marker alone establishes which visit to a repeated stop is intended.
   const relevant = board.departures.filter((row): row is Json =>

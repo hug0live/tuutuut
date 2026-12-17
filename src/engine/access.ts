@@ -14,6 +14,7 @@ export type Board = {
   direction: string
   destination: string
   budget: number
+  receivedAt?: number
 }
 
 export type Access = {

@@ -134,6 +134,7 @@ export async function httpPassages(
     }
     const data = boardResult.value
     const receipt = http.receivedAt(data)
+    const received = Date.parse(receipt ?? '')
     if (receipt && (!receivedAt || receipt > receivedAt)) receivedAt = receipt
     const alerts = alertResult.status === 'fulfilled' ? alertResult.value : null
     const now = Date.now()
@@ -213,7 +214,7 @@ export async function httpPassages(
       if (!board.departures.some(row => row.lineId === lineId && row.lineNetworkId === networkId))
         report('EXPECTED_LINE_NOT_IN_DEPARTURES', { reference: pointRef, expected: { lineId, networkId } })
       for (const destination of names) {
-        for (const f of departures(board, networkId, lineId, pointRef, now, budget, destination, noteForecast)) {
+        for (const f of departures(board, networkId, lineId, pointRef, now, budget, destination, noteForecast, Number.isFinite(received) ? received : undefined)) {
           if (f.source !== 'BT') {
             noteForecast('FORECAST_PLANNED_ONLY')
             continue

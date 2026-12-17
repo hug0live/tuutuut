@@ -24,14 +24,18 @@ test('conflicting times on same occurrence',()=>assert.equal(cite([
   {...row,stopOrder:2},{...row,stopOrder:2,expectedTime:iso(120000)}]).length,0))
 test('distinct loop occurrences',()=>assert.equal(cite([
   {...row,stopOrder:2},{...row,stopOrder:5,expectedTime:iso(120000)}]).length,2))
-test('future fraction of a millisecond',()=>assert.equal(cite([row],iso(0).replace('.000Z','.000900Z')).length,0))
+test('board tolerance is inclusive to 2 s and never extends expiry',()=>{
+  assert.equal(cite([row],iso(755))[0].expires, now+60000)
+  assert.equal(cite([row],iso(2000))[0].expires, now+60000)
+  assert.equal(cite([row],iso(2000).replace('.000Z','.000001Z')).length,0)
+})
 test('source budget boundary',()=>{
   assert.equal(cite([row],iso(-59999)).length,1)
   assert.equal(cite([row],iso(-60000)).length,0)
 })
 test('future snapshot cannot block a subsequent valid one',()=>{
   const session=new api.LiveSession(sample().route)
-  session.updateBoard(board([row],iso(1)),'P',now)
+  session.updateBoard(board([row],iso(2001)),'P',now)
   session.updateBoard(board([row]),'P',now)
   assert.equal(session.current(now).board.length,1)
 })

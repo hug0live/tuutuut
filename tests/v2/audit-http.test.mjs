@@ -285,10 +285,12 @@ test('BR60 diagnostic separates board clock, alert clock, active alerts and plat
  const at = delta => new Date(now + delta).toISOString()
  const stop = 'stop-group:station:S20152'
  const cases = [
-  ['BOARD_FUTURE', ({board}) => { board.at = at(2000) }],
+  ['OK', ({board, alert}) => { board.at = at(755); alert.at = at(749) }],
+  ['OK', ({board, alert}) => { board.at = at(2000); alert.at = at(2000) }],
+  ['BOARD_FUTURE', ({board}) => { board.at = at(2001) }],
   ['BOARD_STALE', ({board}) => { board.at = at(-60000) }],
   ['BOARD_INVALID_TIMESTAMP', ({board}) => { board.at = 'invalid' }],
-  ['ALERTS_FUTURE', ({alert}) => { alert.at = at(2000) }],
+  ['ALERTS_FUTURE', ({alert}) => { alert.at = at(2001) }],
   ['ALERTS_STALE', ({alert}) => { alert.at = at(-60000) }],
   ['ALERTS_PRESENT', ({alert}) => { alert.items = [{ id: 'notice-1' }] }],
   ['STOP_REFERENCE', ({board}) => { board.stop.ref = 'TCL:StopArea:other' }],
@@ -312,21 +314,41 @@ test('BR60 diagnostic separates board clock, alert clock, active alerts and plat
     { headers: { Date: new Date().toUTCString() } })
   }
   const result = await lib.httpPassages(runtime, 91, line.id, stop, '1', [line.id])
-  assert.equal(result.reception.status, 'INVALID', code)
-  assert.equal(result.length, 0, code)
+  const valid = code === 'OK'
+  assert.equal(result.reception.status, valid ? 'OK' : 'INVALID', code)
+  assert.equal(result.length, valid ? 2 : 0, code)
+  if (valid) assert.ok(result.every(row => row.expiresAt === now + 60000 && row.publishedAt === board.at))
   const [report] = result.reception.diagnostics
-  assert.deepEqual(report.issues.map(issue => issue.code), [code])
+  assert.deepEqual(report.issues.map(issue => issue.code), valid ? [] : [code])
   const source = report.sources.find(row => row.board)
   assert.deepEqual(source.expectedPlatforms, ['TCL:StopPoint:10352'])
   assert.equal(source.board.checkedAt, at(0))
   assert.equal(source.board.budgetMs, 60000)
+  assert.equal(source.board.futureToleranceMs, 2000)
   assert.equal(typeof source.board.clock.clientMinusHttpDateMs, 'number')
   assert.ok(source.board.clock.uncertaintyMs >= 500)
   if (code === 'BOARD_FUTURE') {
-   assert.equal(source.board.ageMs, -2000)
-   assert.equal(source.board.futureByMs, 2000)
+   assert.equal(source.board.ageMs, -2001)
+   assert.equal(source.board.futureByMs, 2001)
   }
   if (code === 'ALERTS_PRESENT') assert.deepEqual(source.alerts.items.map(item => item.id), ['notice-1'])
   assert.equal(urls.length, 3, 'one network lookup, one board and one alert request')
+ }
+})
+
+
+test('future GPS and COMPUTED are still rejected by the position pipeline', async ctx => {
+ const clock = Date.now, fetch = globalThis.fetch
+ ctx.after(() => { Date.now = clock; globalThis.fetch = fetch })
+ for (const type of ['GPS', 'COMPUTED']) {
+  const lib = await production()
+  const rows = await replay(lib, runtime, d => { d.position.type = type })
+  assert.equal(rows.length, 1, type)
+  const future = await replay(await production(), runtime, d => {
+   d.position.type = type
+   d.position.recordedAt = new Date(Date.now() + 755).toISOString()
+  })
+  assert.equal(future.length, 0, type)
+  assert.equal(lib.isVehicleFresh({...rows[0], timestamp: new Date(Date.now() + 755).toISOString()}, Date.now()), false)
  }
 })

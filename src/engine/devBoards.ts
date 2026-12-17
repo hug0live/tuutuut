@@ -1,3 +1,4 @@
+import { boardValidity } from './boardTiming'
 import { DevelopmentBoardSocket } from './devBoardSocket'
 import { QualifiedProvider } from './provider'
 import type { RealtimePassage } from '../domain/types'
@@ -121,7 +122,7 @@ export function subscribeBoard(
       window.clearTimeout(expire)
       expire = window.setTimeout(
         () => notify([]),
-        Math.min(until, Date.parse(String(board.data.at)) + budget) - now,
+        Math.min(until, boardValidity(board.data.at, now, budget, board.receivedAt).expiresAt ?? now) - now,
       )
       notify(rows.sort((a, b) => Date.parse(a.expectedAt) - Date.parse(b.expectedAt)))
       timeout = window.setTimeout(() => {
