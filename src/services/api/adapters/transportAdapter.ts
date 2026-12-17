@@ -104,7 +104,9 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
         const token = generation
         const { approach } = await import('../../../engine/devGps')
         const { pollStopGps } = await import('../../../engine/httpGps')
-        const rows = await pollStopGps(runtime, approach(runtime, lineId, directionId, anchorStopId), passages, scope, signal)
+        const rows = await pollStopGps(runtime, approach(runtime, lineId, directionId, anchorStopId), passages, scope, signal, {
+          networkId: config.networkId, route: lineId, directionId, stopId: anchorStopId,
+        })
         if (generation !== token || signal?.aborted) throw new Error('Contexte périmé')
         return rows
       }

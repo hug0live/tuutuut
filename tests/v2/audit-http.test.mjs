@@ -361,3 +361,124 @@ test('GPS and COMPUTED accept up to +2 s from HTTP through rendering without ext
   }
  }
 })
+
+test('an untracked board still displays a qualified online vehicle and shares requests across watches', async ctx => {
+ const clock = Date.now, fetch = globalThis.fetch
+ ctx.after(() => { Date.now = clock; globalThis.fetch = fetch })
+ const {row: online} = JSON.parse(readFileSync('tests/v2/fixtures/tbm-gps-r5.json'))
+ const {tripIds,...expanded} = t
+ const catalog = {lines:[line],stops:data.stops,theoreticalTimetables:expanded,source:{timezone:'Europe/Paris'}}
+ const network = {id:4,ref:'TBM',countryCode:'FR',timezone:'Europe/Paris',operators:[{id:online.operatorId}],
+  lines:[{id:42,type:'TRAMWAY',references:['TBM:Line:59'],archivedAt:null}]}
+ const lib = await production()
+ const adapter = lib.createTransportAdapter({networkId:4,catalogUrl:'catalog',source:{}})
+ const scopes = [{},{}], urls = []
+ let rows, current
+ for (const sample of samples) {
+  current = sample
+  Date.now = () => sample.received
+  const at = new Date(sample.received).toISOString()
+  const call = current.detail.calls.at(-1)
+  globalThis.fetch = async url => {
+   urls.push(url)
+   return Response.json(url === 'catalog' ? catalog : url.includes('/networks/') ? network
+    : url.endsWith('/online-vehicles') ? [online, online] : url.endsWith('/paths') ? path
+    : url.endsWith('/alerts') ? {at,items:[]} : url.includes('/departures?') ? {
+     at, stop:{ref:'TBM:StopArea:TLGARDE',networkId:4,stopPoints:[{ref:call.stopRef}]},
+     stopPointRef:call.stopRef, departures:[{...call,lineId:42,lineNetworkId:4,destination:current.detail.destination,
+      realtime:true,tracked:sample===samples[1],journeyId:sample===samples[1] ? current.detail.id : undefined}]
+    } : current.detail)
+  }
+  rows = await Promise.all(scopes.map(async scope => {
+   const passages = await adapter.getRealtimePassages('7091',[{lineId:'59',directionId:'1'}])
+   const board = passages.find(p=>p.sourceType==='BOARD')
+   assert.ok(board)
+   assert.equal(Boolean(board.sourceJourney), sample===samples[1])
+   return adapter.getRealtimeVehicles('59','1','7091',undefined,scope,passages)
+  }))
+  assert.ok(rows.every(result=>result.length===(sample===samples[1]?1:0)))
+ }
+ assert.ok(rows.every(result=>result[0].vehicleId===String(online.id)))
+ assert.equal(urls.filter(u=>u.includes('/networks/')).length,1)
+ assert.equal(urls.filter(u=>u.endsWith('/online-vehicles')).length,2)
+ assert.equal(urls.filter(u=>u.includes('/vehicle-journeys/')&&!u.endsWith('/paths')).length,2)
+ assert.equal(urls.filter(u=>u.endsWith('/paths')).length,2)
+})
+
+test('the line list confirms no position without the correct vehicle, direction, course and upcoming call',async ctx=>{
+ const clock=Date.now,fetch=globalThis.fetch
+ ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
+ const {row:online}=JSON.parse(readFileSync('tests/v2/fixtures/tbm-gps-r5.json'))
+ const sample=samples[1]
+ Date.now=()=>sample.received
+ for(const [name,mutate] of [
+  ['qualified',d=>{}],['identity',d=>d.vehicle.id++],['line',d=>d.lineId++],
+  ['direction',d=>d.direction='OUTBOUND'],['course',d=>d.journeyRef+='x'],
+  ['past call',d=>d.calls.at(-1).expectedTime=new Date(sample.received-1).toISOString()],
+  ['missing stop',d=>d.calls.pop()],['cancelled',d=>d.calls.at(-1).callStatus='CANCELLED'],
+ ]){
+  const lib=await production()
+  const d=structuredClone(sample.detail)
+  d.position.type='COMPUTED'
+  mutate(d)
+  let shapes=0
+  globalThis.fetch=async url=>{
+   if(url.endsWith('/paths')){shapes++;return Response.json(path)}
+   return Response.json(url.includes('/networks/')?{
+    id:4,ref:'TBM',countryCode:'FR',timezone:'Europe/Paris',operators:[{id:online.operatorId}],
+    lines:[{id:42,type:'TRAMWAY',references:['TBM:Line:59'],archivedAt:null}]
+   }:url.endsWith('/online-vehicles')?[online]:d)
+  }
+  const rows=await lib.pollStopGps(runtime,[],[],{},undefined,{networkId:4,route:'59',directionId:'1',stopId:'7091'})
+  assert.equal(rows.length,Number(name==='qualified'),name)
+  assert.equal(shapes,Number(name==='qualified'),name)
+  if(rows.length){
+   assert.equal(rows[0].positionType,'COMPUTED')
+   assert.ok(lib.isVehicleVisible(rows[0],new Set(rows.lineStops.map(s=>s.stopId)),'7091',sample.received))
+   assert.equal(rows.courseRoutes.length,0)
+  }
+ }
+})
+
+test('Clermont map observations supply a COMPUTED position even with no departure board',async ctx=>{
+ const clock=Date.now,fetch=globalThis.fetch
+ ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
+ const {network,online,detail,shape,line,stops,timetable}=JSON.parse(readFileSync('tests/v2/fixtures/t2c-map-20261217.json'))
+ const now=Date.parse(detail.position.recordedAt)+5000
+ Date.now=()=>now
+ const lib=await production()
+ const runtime={lineById:new Map([[line.id,line]]),stopById:new Map(stops.map(s=>[s.id,s])),
+  logicalStopMemberIdsById:new Map(),theoreticalTimetables:timetable}
+ globalThis.fetch=async url=>Response.json(url.includes('/networks/')?network:url.endsWith('/online-vehicles')?[online]:
+  url.endsWith('/paths')?shape:detail)
+ const rows=await lib.pollStopGps(runtime,[],[],{},undefined,{networkId:101,route:'A',directionId:'1',stopId:'HOVIR'})
+ assert.equal(rows.length,1)
+ assert.equal(rows[0].vehicleId,String(online.id))
+ assert.equal(rows[0].positionType,'COMPUTED')
+ assert.equal(rows[0].timestamp,new Date(detail.position.recordedAt).toISOString())
+ assert.ok(lib.isVehicleVisible(rows[0],new Set(rows.lineStops.map(s=>s.stopId)),'HOVIR',now))
+})
+
+test('Lyon T1 uses two qualified observations from a listed vehicle without a board marker',async ctx=>{
+ const clock=Date.now,fetch=globalThis.fetch
+ ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
+ const {samples,path,line,stops,timetable}=JSON.parse(readFileSync('tests/v2/fixtures/tcl-perrache-20261215.json'))
+ const runtime={lineById:new Map([[line.id,line]]),stopById:new Map(stops.map(s=>[s.id,s])),
+  logicalStopMemberIdsById:new Map(),theoreticalTimetables:timetable}
+ const lib=await production(),scope={}
+ let rows
+ for(const {received,detail} of samples){
+  Date.now=()=>received
+  const listing={id:detail.vehicle.id, ref:'TCL:Vehicle:'+detail.vehicle.id,networkId:91,type:'TRAMWAY',archivedAt:null,
+   activity:{status:'online',lineId:detail.lineId,markerId:detail.id,position:detail.position}}
+  globalThis.fetch=async url=>Response.json(url.includes('/networks/')?{
+   id:91,ref:'TCL',countryCode:'FR',timezone:'Europe/Paris',operators:[],
+   lines:[{id:detail.lineId,references:['TCL:Line:'+line.id],archivedAt:null,type:'TRAMWAY'}]
+  }:url.endsWith('/online-vehicles')?[listing]:url.endsWith('/paths')?path:detail)
+  rows=await lib.pollStopGps(runtime,[],[],scope,undefined,{networkId:91,route:line.id,directionId:'0',stopId:'32103'})
+  if(received===samples[0].received) assert.equal(rows.length,0)
+ }
+ assert.equal(rows.length,1)
+ assert.equal(rows[0].positionType,'GPS')
+ assert.ok(lib.isVehicleVisible(rows[0],new Set(rows.lineStops.map(s=>s.stopId)),'32103',Date.now()))
+})

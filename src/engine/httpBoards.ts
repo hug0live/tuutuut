@@ -1,15 +1,14 @@
 import { transitMode } from './bindings'
-import { trackerApi, id, object, Requests, text } from './acquisition'
+import { id, object, text } from './acquisition'
+import { trackerHttp as http, networkRefs } from './trackerHttp'
 import { departures } from './forecasts'
 import { describeBoardTiming } from './boardTiming'
 import type { BoardDiagnostic, BoardIssue } from '../domain/boardDiagnostic'
 import type { CatalogRuntime } from '../services/api/catalogRuntime'
 import type { BoardReception, PassageBatch, RealtimePassage } from '../domain/types'
 
-const http = new Requests(trackerApi)
 const budget = 60000
 const boardCacheMs = 8000
-const networkRefs = new Map([[91, 'TCL'], [4, 'TBM'], [101, 'T2C']])
 const errorCode = (error: unknown) => error instanceof Error ? error.message : 'UNKNOWN'
 
 function diagnosticValue(value: unknown): string | number | boolean | null {

@@ -1,7 +1,7 @@
 import { addScheduledApproaches } from './scheduledApproach'
 import { reconcilePassages } from '../domain/reconcilePassages'
 import { transitMode } from './bindings'
-import { trackerApi, id, finite, object, text, Requests, Rejected } from './acquisition'
+import { id, finite, object, text, Rejected, type Candidate } from './acquisition'
 import { DeclaredGps, confirmationBudget, positionDeadline } from './devGps'
 import { positionBudget, positionTimeBase, fresh, windowOf, instant, project, diagnosticPath, type XY } from './motion'
 import { permitted } from './forecasts'
@@ -9,7 +9,8 @@ import { active, buildDateFromSeconds, dateKey, invalidTrips, serviceDayBase } f
 import type { CatalogRuntime } from '../services/api/catalogRuntime'
 import type { LineStop, RealtimePassage, VehiclePosition } from '../domain/types'
 
-const http = new Requests(trackerApi)
+import { trackerHttp as http } from './trackerHttp'
+import { onlineLine, watchedCall, type TrackedStop } from './lineTracking'
 const sessions = new WeakMap<object, { runtime: CatalogRuntime; history: DeclaredGps }>()
 let suspended = false
 
@@ -243,29 +244,43 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
     window, receivedAt, s, lat:p.latitude, lon:p.longitude, trip }
 }
 
-export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], passages: RealtimePassage[], scope: object, signal?: AbortSignal): Promise<VehiclePosition[] & {lineStops?: LineStop[]; courseRoutes?: {passage: RealtimePassage; stops: LineStop[]}[]}> {
+export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], passages: RealtimePassage[], scope: object, signal?: AbortSignal, watch?: TrackedStop): Promise<VehiclePosition[] & {lineStops?: LineStop[]; courseRoutes?: {passage: RealtimePassage; stops: LineStop[]}[]}> {
   if (suspended || signal?.aborted) return []
   const session = sessions.get(scope)
   const history = session?.runtime === runtime ? session.history : new DeclaredGps()
   sessions.set(scope,{runtime,history})
-  const confirmed = new Set(reconcilePassages(passages, Date.now()).map(p => p.sourceJourney))
-  const rows = passages.filter(p=>p.sourceType==='BOARD' && p.sourceJourney && confirmed.has(p.sourceJourney) &&
-    (p.expiresAt ?? 0)>Date.now())
-  const queue = rows.filter(p=>rows.filter(r=>r.sourceJourney?.marker===p.sourceJourney?.marker).length===1)
+  const now = Date.now()
+  const confirmed = new Set(reconcilePassages(passages, now).map(p => p.sourceJourney))
+  const boardRows = passages.filter(p => p.sourceType === 'BOARD' && p.sourceJourney && (p.expiresAt ?? 0) > now)
+  const boardByMarker = new Map<string, RealtimePassage | null>()
+  for (const row of boardRows) {
+    const source = row.sourceJourney!
+    boardByMarker.set(source.marker, boardByMarker.has(source.marker) || !confirmed.has(source) ? null : row)
+  }
+  const queue = new Map<string, { board?: RealtimePassage; candidate?: Candidate; networkId: number }>()
+  for (const [marker, board] of boardByMarker) {
+    if (board) queue.set(marker, { board, networkId: board.sourceJourney!.networkId })
+  }
   const unchanged = new Map<string, number>()
   const points: NonNullable<ReturnType<typeof observation>>[] = []
   const routes: { passage: RealtimePassage; stops: LineStop[] }[] = []
+  const mappedRoutes = new Map<string, LineStop[]>()
   const controller = new AbortController()
   const combined = signal ? AbortSignal.any([signal,controller.signal]) : controller.signal
+  // A slow or unavailable list must not delay the board-linked detail reads.
+  const discovery = watch ? onlineLine(runtime, watch, combined).catch(() => undefined) : undefined
+  let online: Awaited<ReturnType<typeof onlineLine>>
+  const work = [...queue]
   async function read() {
-    while (queue.length && !combined.aborted && !suspended) {
-      const row = queue.shift()!
-      const src = row.sourceJourney!
-      const endpoint = 'vehicle-journeys/'+encodeURIComponent(src.marker)
-      const key = String(src.networkId)
+    while (work.length && !combined.aborted && !suspended) {
+      const [marker, { board, candidate, networkId }] = work.shift()!
+      const endpoint = 'vehicle-journeys/' + encodeURIComponent(marker)
+      const key = String(networkId)
       try {
         const d = await http.get(endpoint,key,5000,combined)
         const at = Date.now()
+        const row = board ?? (online && candidate ? watchedCall(online, candidate, d, at) : undefined)
+        if (!row) continue
         const receipt = Date.parse(http.receivedAt(d) ?? '')
         const receivedAt = Number.isFinite(receipt) ? Math.min(at, receipt) : at
         const candidates = courseApproaches(runtime,row,d,at)
@@ -286,12 +301,15 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
             // A single common segment must be demonstrated even if several
             // upstream variants remain possible.
             const point = observation(runtime,actual,row,d,path,now,receivedAt)
-            if (point) points.push(point)
+            if (point) {
+              points.push(point)
+              if (!board) mappedRoutes.set(point.vehicle.vehicleId, actual)
+            }
           }
         }
         if (window && pos?.type === 'GPS' && pos.atStop === false && fresh(window,at,confirmationBudget,receivedAt) &&
-            !fresh(window,at,positionBudget(pos.type),receivedAt)) unchanged.set(src.marker, window[0])
-        if (actual.length > 1) routes.push({passage:row,stops:actual})
+            !fresh(window,at,positionBudget(pos.type),receivedAt)) unchanged.set(marker, window[0])
+        if (board && actual.length > 1) routes.push({passage:board,stops:actual})
       } catch (error) {
         if (error instanceof Error && /^HTTP_(401|403)$/.test(error.message)) {
           suspended = true
@@ -304,10 +322,22 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
   }
   try {
     await Promise.all([read(),read()])
+    online = await discovery
+    if (online) {
+      for (const candidate of online.candidates) {
+        if (!boardByMarker.has(candidate.marker))
+          work.push([candidate.marker, { candidate, networkId: online.watch.networkId }])
+      }
+      await Promise.all([read(),read()])
+    }
     if (combined.aborted || suspended) throw new Rejected('Suivi GPS indisponible')
     const now = Date.now()
-    return Object.assign(history.update(points,now,unchanged), {
-      lineStops: stops,
+    const vehicles = history.update(points,now,unchanged)
+    const onlinePaths = vehicles.map(vehicle => mappedRoutes.get(vehicle.vehicleId))
+    const onlineApproach = onlinePaths.length && onlinePaths.every(path => path !== undefined)
+      ? commonApproach(onlinePaths.filter(path => path !== undefined)) : []
+    return Object.assign(vehicles, {
+      lineStops: onlineApproach.length > 1 ? onlineApproach : stops,
       courseRoutes: routes.filter(r => (r.passage.expiresAt ?? 0)>now && instant(r.passage.expectedAt)>now),
     })
   } catch (error) {
