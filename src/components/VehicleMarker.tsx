@@ -1,3 +1,4 @@
+import { positionAgeSeconds } from "../engine/motion";
 import type { PositionedVehicle } from "../domain/vehiclePositioning";
 
 type VehicleMarkerProps = {
@@ -25,7 +26,7 @@ export function VehicleMarker({
         transform: `translate(${vehicle.x}px, ${vehicle.y}px)`
       }}
     >
-      <title>{`${vehicle.vehicleId} - ${label} il y a ${Math.floor((nowMs - Date.parse(vehicle.timestamp))/1000)} s`}</title>
+      <title>{`${vehicle.vehicleId} - ${label} il y a ${positionAgeSeconds(vehicle.timestamp, nowMs)} s`}</title>
       <g className="vehicle-marker__glyph" transform={scale === 1 ? undefined : `scale(${scale})`}>
         {estimated ? (
           <path d="M 0 -21 L 21 0 L 0 21 L -21 0 Z" fill={lineColor} stroke="#ffffff" strokeWidth="3" />

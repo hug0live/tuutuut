@@ -337,18 +337,27 @@ test('BR60 diagnostic separates board clock, alert clock, active alerts and plat
 })
 
 
-test('future GPS and COMPUTED are still rejected by the position pipeline', async ctx => {
+test('GPS and COMPUTED accept up to +2 s from HTTP through rendering without extending expiry', async ctx => {
  const clock = Date.now, fetch = globalThis.fetch
  ctx.after(() => { Date.now = clock; globalThis.fetch = fetch })
- for (const type of ['GPS', 'COMPUTED']) {
-  const lib = await production()
-  const rows = await replay(lib, runtime, d => { d.position.type = type })
-  assert.equal(rows.length, 1, type)
-  const future = await replay(await production(), runtime, d => {
-   d.position.type = type
-   d.position.recordedAt = new Date(Date.now() + 755).toISOString()
-  })
-  assert.equal(future.length, 0, type)
-  assert.equal(lib.isVehicleFresh({...rows[0], timestamp: new Date(Date.now() + 755).toISOString()}, Date.now()), false)
+ for (const [type,budget] of [['GPS',60000],['COMPUTED',45000]]) {
+  for (const [offset,valid] of [[755,true],[2000,true],[2001,false],[-budget,false]]) {
+   const lib = await production()
+   const rows = await replay(lib, runtime, d => {
+    d.position.type = type
+    d.position.recordedAt = new Date(Date.now() + offset).toISOString()
+   }, true)
+   const label = type + ' ' + offset
+   assert.equal(rows.length, valid ? 1 : 0, label)
+   assert.equal(lib.isVehicleFresh({positionType:type, timestamp:new Date(Date.now()+offset).toISOString()},Date.now()), valid, label)
+   if (valid) {
+    const [v] = rows
+    assert.equal(Date.parse(v.timestamp), Date.now() + offset)
+    assert.ok(v.expiresAt <= Date.now() + budget)
+    assert.ok(lib.isVehicleVisible(v,new Set(['5441','5444','7091']),'7091',Date.now()))
+    assert.equal(lib.positionVehicles(rows,{projectedStops:rows.lineStops.map((s,i)=>({...s,x:i})),lineY:1}).length,1)
+    assert.equal(lib.isVehicleFresh(v,v.expiresAt),false)
+   }
+  }
  }
 })

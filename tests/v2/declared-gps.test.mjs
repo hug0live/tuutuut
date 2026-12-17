@@ -56,7 +56,7 @@ test('Bordeaux A · deux observations réelles distinctes, sans interpolation te
 })
 test('R5 · futur, limite à 60 s et non-renouvellement', () => {
   const at = Date.parse(a.detail.position.recordedAt)
-  assert.equal(read(a, at - 1), undefined)
+  assert.equal(read(a, at - 2001), undefined)
   assert.equal(read(a, at + 60000), undefined)
   const h = new DeclaredGps()
   h.update([read(a)], a.received)
@@ -139,5 +139,41 @@ test('GPS permanent en développement, échéance parisienne renouvelée, produc
   ]) {
     t.mock.timers.setTime(Date.parse(day + 'T12:00Z'))
     assert.equal(gps.bindings[0].until - gps.bindings[0].from, hours * 3600000)
+  }
+})
+
+test('future observations keep their original chronology and deadlines across repeats', () => {
+  const now = a.received
+  for (const [type, budget] of [['GPS', 60000], ['COMPUTED', 45000]]) {
+    const h = new DeclaredGps()
+    const point = (ms, received) => ({
+      ...read(a),
+      window: [ms, ms],
+      receivedAt: received,
+      vehicle: { ...read(a).vehicle, positionType: type, expiresAt: Math.min(ms, received) + budget },
+    })
+    assert.equal(h.update([point(now + 755, now)], now).length, type === 'GPS' ? 0 : 1)
+    const second = point(now + 3000, now + 1000)
+    assert.equal(h.update([second], now + 1000).length, 1)
+    assert.equal(h.update([point(now + 3000, now + 5000)], now + 5000)[0].expiresAt, now + 1000 + budget)
+    assert.equal(h.update([point(now + 2999, now + 6000)], now + 6000).length, 0)
+    assert.equal(h.update([point(now + 2998, now + 7000)], now + 7000).length, 0)
+    assert.equal(h.update([point(now + 3000, now + 1000 + budget)], now + 1000 + budget).length, 0)
+  }
+})
+
+test('future GPS does not add time to the 120 s confirmation window', () => {
+  const now = a.received
+  for (const [elapsed, valid] of [[119999, true], [120000, false]]) {
+    const h = new DeclaredGps()
+    const first = read(a)
+    const previous = {...first, receivedAt:now, window:[now + 2000, now + 2000]}
+    h.update([previous], now)
+    h.update([], now + 61000, new Map([[previous.vehicle.markerId, now + 2000]]))
+    const next = {
+      ...first, receivedAt:now + elapsed, window:[now + elapsed + 755, now + elapsed + 755],
+      vehicle:{...first.vehicle, expiresAt:now + elapsed + 60000},
+    }
+    assert.equal(h.update([next], now + elapsed).length, Number(valid))
   }
 })

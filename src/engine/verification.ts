@@ -1,5 +1,5 @@
 import { finite, id, text, type Candidate } from './acquisition'
-import { project, fresh, windowOf, Tracks, type XY, type Limits, projectGpsToLine } from './motion'
+import { project, fresh, positionTimeBase, windowOf, Tracks, type XY, type Limits, projectGpsToLine } from './motion'
 import { dateKey, buildDateFromSeconds } from './schedule'
 import type { LineStop, Stop } from '../domain/types'
 
@@ -86,11 +86,15 @@ export function assess(proof: Evidence, route: Corridor, tracks: Tracks, now: nu
   const projections = proof.pathRef === route.pathRef ? project(route.shape, p.x, p.y, limits.radius) : []
   const s = projections.length === 1 ? projections[0]!.s : null
   const gps = p.type === 'GPS'
+  const previous = tracks.snapshots.get(key)
+  const receivedAt = previous?.episode === episode && window &&
+      previous.window[0] === window[0] && previous.window[1] === window[1]
+    ? previous.receivedAt ?? now : now
   const timed =
     validLimits &&
     proof.certified === true &&
     finite(proof.expires) &&
-    fresh(window, now, limits.budgetMs) &&
+    fresh(window, now, limits.budgetMs, receivedAt) &&
     now < proof.expires
   const deadline = serviceDeadline(proof, now)
   const length = route.shape.reduce((total, point, i, shape) => {
@@ -100,7 +104,7 @@ export function assess(proof: Evidence, route: Corridor, tracks: Tracks, now: nu
   const withinShape = finite(length) && finite(proof.target.x) && proof.target.x > 0 && proof.target.x <= length
   const track =
     window && identity && gps && timed && withinShape && finite(deadline) && s !== null
-      ? tracks.observe(key, { episode, x: p.x, y: p.y, s, window })
+      ? tracks.observe(key, { episode, x: p.x, y: p.y, s, window, receivedAt })
       : null
   const geometric =
     track?.inferredDirection === 'forward'
@@ -129,14 +133,15 @@ export function assess(proof: Evidence, route: Corridor, tracks: Tracks, now: nu
     proof.target.stopOrder >= 0 &&
     Number.isSafeInteger(proof.target.stopOrder)
   const remaining = s !== null ? proof.target.x - s - limits.errorM : NaN
+  const base = window ? positionTimeBase(window[0], now, receivedAt) : NaN
   const upcoming =
     !!window &&
     remaining > 0 &&
-    (remaining > (limits.maxSpeed * (now - window[0])) / 1000 ||
+    (remaining > (limits.maxSpeed * (now - base)) / 1000 ||
       (proof.confirmedAt === now && proof.confirmedAt > window[1]))
-  const expiresAt = window ? Math.min(window[0] + limits.budgetMs, proof.expires, deadline) : null
+  const expiresAt = window ? Math.min(base + limits.budgetMs, proof.expires, deadline) : null
   // Une confirmation ponctuelle ne certifie pas la desserte jusqu'au poll suivant.
-  const possibleCrossing = window ? window[0] + (1000 * remaining) / limits.maxSpeed : NaN
+  const possibleCrossing = window ? base + (1000 * remaining) / limits.maxSpeed : NaN
   const visibleUntil =
     upcoming && expiresAt !== null
       ? Math.min(expiresAt, possibleCrossing > now ? possibleCrossing : now + 1)

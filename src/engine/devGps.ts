@@ -1,7 +1,7 @@
 import { trackerApi, finite, object, text, Rejected, Requests, type Candidate } from './acquisition'
 import { Feed, type Binding } from './bindings'
 import { permitted } from './forecasts'
-import { positionBudget, fresh, instant, project, windowOf, type XY } from './motion'
+import { positionBudget, positionTimeBase, fresh, instant, project, windowOf, type XY } from './motion'
 import { active, buildDateFromSeconds, dateKey, invalidTrips, serviceDayBase } from './schedule'
 import type { CatalogRuntime } from '../services/api/catalogRuntime'
 import type { LineStop, VehiclePosition } from '../domain/types'
@@ -74,6 +74,7 @@ export function observation(
   row: Candidate,
   d: unknown,
   now: number,
+  receivedAt = now,
 ) {
   const t = runtime.theoreticalTimetables
   if (
@@ -114,7 +115,7 @@ export function observation(
     p.type !== 'GPS' ||
     p.atStop !== false ||
     !window ||
-    !fresh(window, now, budget) ||
+    !fresh(window, now, budget, receivedAt) ||
     !finite(p.latitude) ||
     !finite(p.longitude) ||
     Math.abs(p.latitude) > 90 ||
@@ -199,7 +200,7 @@ export function observation(
     return
   // Keep the measured position until its freshness or service evidence expires.
   // maxSpeed remains a coherence check between actual observations, not a TTL.
-  const expiresAt = Math.min(positionDeadline(window[0], distances.at(-1)! - s), expected, link.until)
+  const expiresAt = Math.min(positionDeadline(positionTimeBase(window[0], now, receivedAt), distances.at(-1)! - s), expected, link.until)
   if (expiresAt <= now) return
   const vehicle: VehiclePosition = {
     vehicleId: row.vehicleId,
@@ -213,27 +214,34 @@ export function observation(
     progressBetweenStops: (s - distances[next - 1]!) / (distances[next]! - distances[next - 1]!),
   }
   const episode = JSON.stringify([row.ref, row.marker, trip, d.serviceDate, shapeId, direction, target])
-  return { vehicle, episode, window, s, lat: p.latitude, lon: p.longitude, trip }
+  return { vehicle, episode, window, receivedAt, s, lat: p.latitude, lon: p.longitude, trip }
 }
 
 type Point = NonNullable<ReturnType<typeof observation>>
 export class DeclaredGps {
   private previous = new Map<string, Point>()
   private accepted = new Set<string>()
+  private latest = new Map<string, Point>()
   update(points: Point[], now: number, unchanged = new Map<string, number>()) {
     const next = new Map<string, Point>()
     const visible: VehiclePosition[] = []
     const accepted = new Set<string>()
+    // Retain order and first receipt even when a poll cannot display a point.
+    // Once the original window itself is stale, a repeat cannot qualify anyway.
+    for (const [id, point] of this.latest) {
+      if (!fresh(point.window, now, point.vehicle.positionType === 'COMPUTED'
+        ? positionBudget('COMPUTED') : confirmationBudget)) this.latest.delete(id)
+    }
     // A repeated, expired fix can confirm the next measurement, never render.
     for (const [id,prev] of this.previous) {
       if (prev.vehicle.markerId && unchanged.get(prev.vehicle.markerId) === prev.window[0] &&
-          fresh(prev.window,now,confirmationBudget)) next.set(id,prev)
+          fresh(prev.window,now,confirmationBudget,prev.receivedAt)) next.set(id,prev)
     }
     for (const point of points) {
       const { vehicle, window, episode, lat, lon, s } = point
       const id = vehicle.vehicleId
       if (
-        !fresh(window, now, positionBudget(vehicle.positionType)) ||
+        !fresh(window, now, positionBudget(vehicle.positionType), point.receivedAt) ||
         now >= vehicle.expiresAt! ||
         points.some(
           (q) =>
@@ -242,20 +250,35 @@ export class DeclaredGps {
         )
       )
         continue
+      const originalExpiry = vehicle.expiresAt!
+      const currentReceipt = point.receivedAt
+      const latest = this.latest.get(id)
+      const sameEpisode = latest?.episode === episode
+      const duplicate = sameEpisode && window[0] === latest.window[0] && window[1] === latest.window[1]
+      if (sameEpisode && !duplicate && window[0] <= latest.window[1]) continue
+      if (duplicate) {
+        if (latest.lat !== lat || latest.lon !== lon) continue
+        point.receivedAt = Math.min(point.receivedAt, latest.receivedAt)
+        if (latest.vehicle.positionType === vehicle.positionType) {
+          vehicle.expiresAt = Math.min(originalExpiry, latest.vehicle.expiresAt!)
+        } else {
+          const delta = positionTimeBase(window[0], now, point.receivedAt)
+            - positionTimeBase(window[0], now, currentReceipt)
+          vehicle.expiresAt = originalExpiry + delta
+        }
+        if (vehicle.expiresAt <= now) continue
+      }
       if (vehicle.positionType === 'COMPUTED') {
+        this.latest.set(id, point)
         visible.push(vehicle)
         continue
       }
       const prev = this.previous.get(id)
-      if (prev?.episode === episode && fresh(prev.window, now, confirmationBudget)) {
+      if (prev?.episode === episode && fresh(prev.window,now,confirmationBudget,prev.receivedAt)) {
         const elapsed = window[0] - prev.window[1]
         if (window[0] === prev.window[0] && window[1] === prev.window[1]) {
           if (prev.lat !== lat || prev.lon !== lon) continue
-          if (this.accepted.has(id)) {
-            vehicle.expiresAt = Math.min(vehicle.expiresAt!, prev.vehicle.expiresAt!)
-            if (vehicle.expiresAt <= now) continue
-            accepted.add(id)
-          }
+          if (this.accepted.has(id)) accepted.add(id)
         } else {
           const distance = Math.hypot(
             (lat - prev.lat) * 111132,
@@ -270,6 +293,7 @@ export class DeclaredGps {
           accepted.add(id)
         }
       }
+      this.latest.set(id, point)
       next.set(id, point)
       if (accepted.has(id)) visible.push(vehicle)
     }
@@ -309,7 +333,10 @@ export async function poll(
         const row = queue.shift()!
         if (!/^TBM::VehicleTracking:[a-zA-Z0-9_-]+$/.test(row.marker)) continue
         const d = await details.get('vehicle-journeys/' + row.marker, link.revision, 5000, requestSignal)
-        const point = observation(runtime, link, direction, stops, row, d, Date.now())
+        const at = Date.now()
+        const receipt = Date.parse(details.receivedAt(d) ?? '')
+        const point = observation(runtime, link, direction, stops, row, d, at,
+          Number.isFinite(receipt) ? Math.min(at, receipt) : at)
         if (point) points.push(point)
       }
     }

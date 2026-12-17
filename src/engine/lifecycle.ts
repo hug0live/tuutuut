@@ -1,6 +1,6 @@
 import { boardValidity, boardFutureToleranceMs } from './boardTiming'
 import { finite, id, object, text, type Json } from './acquisition'
-import { Tracks, windowOf, diagnosticPath, project, instant, type Limits, type XY } from './motion'
+import { Tracks, windowOf, fresh, positionTimeBase, diagnosticPath, project, instant, type Limits, type XY } from './motion'
 import { assess, type Evidence, type Corridor } from './verification'
 import { departures, permitted, type Forecast } from './forecasts'
 import { dateKey } from './schedule'
@@ -136,7 +136,7 @@ export class Details {
     const time = instant(sourceTime)
     const gps = p.type === 'GPS'
     const window = windowOf(sourceTime)
-    const expiresAt = time + this.limits.budgetMs
+    const expiresAt = positionTimeBase(time, now) + this.limits.budgetMs
     let nearPath = false
     let observation
     if (
@@ -185,7 +185,7 @@ export class Details {
       gps,
       sourceTime,
       expiresAt,
-      expired: !(expiresAt > now && now >= time),
+      expired: !fresh(window, now, this.limits.budgetMs),
       ageSeconds: Math.round((now - time) / 1000),
       observations: observation?.count ?? 0,
       suspended: !!observation?.conflict,

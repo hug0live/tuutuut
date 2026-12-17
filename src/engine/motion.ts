@@ -25,14 +25,26 @@ export function windowOf(recordedAt: unknown, error = 0): XY | null {
   if (ns === null || !finite(error) || error < 0) return null
   return [Number(ns / 1000000n) - error, Number((ns + 999999n) / 1000000n) + error]
 }
-export function fresh(window: XY | null, now: number, budget: number) {
+export const positionFutureToleranceMs = 2000
+
+// Admission may tolerate clock skew, while all deadlines start no later than
+// the first local receipt. Keep the original window for observation ordering.
+export function positionTimeBase(recordedAt: number, now: number, receivedAt = now) {
+  return Math.min(recordedAt, now, Number.isFinite(receivedAt) ? receivedAt : now)
+}
+
+export function positionAgeSeconds(timestamp: string, now: number) {
+  return Math.max(0, Math.floor((now - Date.parse(timestamp)) / 1000))
+}
+
+export function fresh(window: XY | null, now: number, budget: number, receivedAt = now) {
   return (
     !!window &&
     window.every(finite) &&
     finite(budget) &&
     window[0] <= window[1] &&
-    now >= window[1] &&
-    now - window[0] < budget
+    window[1] - now <= positionFutureToleranceMs &&
+    now - positionTimeBase(window[0], now, receivedAt) < budget
   )
 }
 export function project(shape: XY[], x: number, y: number, radius: number) {
@@ -79,7 +91,7 @@ export function projectGpsToLine(
   }
 }
 
-export type Sample = { episode: string; window: XY; x: number; y: number; s: number | null }
+export type Sample = { episode: string; window: XY; receivedAt?: number; x: number; y: number; s: number | null }
 type Track = Sample & {
   trend: number
   streak: number

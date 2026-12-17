@@ -3,7 +3,7 @@ import { reconcilePassages } from '../domain/reconcilePassages'
 import { transitMode } from './bindings'
 import { trackerApi, id, finite, object, text, Requests, Rejected } from './acquisition'
 import { DeclaredGps, confirmationBudget, positionDeadline } from './devGps'
-import { positionBudget, fresh, windowOf, instant, project, diagnosticPath, type XY } from './motion'
+import { positionBudget, positionTimeBase, fresh, windowOf, instant, project, diagnosticPath, type XY } from './motion'
 import { permitted } from './forecasts'
 import { active, buildDateFromSeconds, dateKey, invalidTrips, serviceDayBase } from './schedule'
 import type { CatalogRuntime } from '../services/api/catalogRuntime'
@@ -138,7 +138,7 @@ function commonApproach(paths: LineStop[][]): LineStop[] {
   return common.reverse().map((stop,i) => ({...stop,sequence:i+1,distanceFromStart:i}))
 }
 
-function observation(runtime: CatalogRuntime, stops: LineStop[], passage: RealtimePassage, raw: unknown, pathValue: unknown, now: number) {
+function observation(runtime: CatalogRuntime, stops: LineStop[], passage: RealtimePassage, raw: unknown, pathValue: unknown, now: number, receivedAt: number) {
   const src = passage.sourceJourney
   if (!src || !passage.directionId || !object(raw) || raw.id !== src.marker || raw.networkId !== src.networkId ||
       raw.lineId !== src.lineId || (raw.networkRef !== undefined && raw.networkRef !== src.networkRef) ||
@@ -151,7 +151,7 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   const p = raw.position
   const window = windowOf(p.recordedAt)
   const budget = positionBudget(p.type)
-  if ((p.type !== 'GPS' && p.type !== 'COMPUTED') || p.atStop !== false || !fresh(window, now, budget) || !window ||
+  if ((p.type !== 'GPS' && p.type !== 'COMPUTED') || p.atStop !== false || !fresh(window, now, budget, receivedAt) || !window ||
       !finite(p.latitude) || !finite(p.longitude) || Math.abs(p.latitude)>90 || Math.abs(p.longitude)>180) return
   const calls = raw.calls
   const refs: string[] = []
@@ -232,14 +232,15 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   }
   // A measured position is not a prediction of when the vehicle crosses the stop.
   // Recheck remaining calls and geometry on each poll; never extrapolate.
-  const expiresAt = Math.min(window[0]+budget, positionDeadline(window[0],end-s), expected, passage.expiresAt ?? 0)
+  const base = positionTimeBase(window[0], now, receivedAt)
+  const expiresAt = Math.min(base+budget, positionDeadline(base,end-s), expected, passage.expiresAt ?? 0)
   if (!(expiresAt > now)) return
   const trip = raw.journeyRef
   const vehicle: VehiclePosition = { positionType: p.type, vehicleId: String(raw.vehicle.id), markerId: src.marker,
     lineId: passage.lineId, directionId: passage.directionId, timestamp: new Date(window[0]).toISOString(),
     expiresAt, stopIdPrevious: previous.stopId, stopIdNext: nextId, progressBetweenStops: (s-a)/(b-a) }
   return { vehicle, episode: JSON.stringify([src.networkId,src.lineId,src.marker,trip,raw.serviceDate,raw.direction,raw.pathRef,target]),
-    window, s, lat:p.latitude, lon:p.longitude, trip }
+    window, receivedAt, s, lat:p.latitude, lon:p.longitude, trip }
 }
 
 export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], passages: RealtimePassage[], scope: object, signal?: AbortSignal): Promise<VehiclePosition[] & {lineStops?: LineStop[]; courseRoutes?: {passage: RealtimePassage; stops: LineStop[]}[]}> {
@@ -264,29 +265,32 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
       const key = String(src.networkId)
       try {
         const d = await http.get(endpoint,key,5000,combined)
-        const candidates = courseApproaches(runtime,row,d,Date.now())
+        const at = Date.now()
+        const receipt = Date.parse(http.receivedAt(d) ?? '')
+        const receivedAt = Number.isFinite(receipt) ? Math.min(at, receipt) : at
+        const candidates = courseApproaches(runtime,row,d,at)
         if (!candidates.length) continue
         let actual = commonApproach(candidates)
         const pos = object(d) && object(d.position) ? d.position : undefined
         const window = windowOf(pos?.recordedAt)
         if (pos && (pos.type === 'GPS' || pos.type === 'COMPUTED') &&
-            fresh(window,Date.now(),positionBudget(pos.type))) {
+            fresh(window,at,positionBudget(pos.type),receivedAt)) {
           const path = await http.get(endpoint+'/paths',key,5000,combined)
           const now = Date.now()
           const checked = candidates.flatMap(stops => {
-            const point = observation(runtime,stops,row,d,path,now)
+            const point = observation(runtime,stops,row,d,path,now,receivedAt)
             return point ? [{stops,point}] : []
           })
           if (checked.length) {
             actual = commonApproach(checked.map(c => c.stops))
             // A single common segment must be demonstrated even if several
             // upstream variants remain possible.
-            const point = observation(runtime,actual,row,d,path,now)
+            const point = observation(runtime,actual,row,d,path,now,receivedAt)
             if (point) points.push(point)
           }
         }
-        if (window && pos?.type === 'GPS' && pos.atStop === false && fresh(window,Date.now(),confirmationBudget) &&
-            !fresh(window,Date.now(),positionBudget(pos.type))) unchanged.set(src.marker, window[0])
+        if (window && pos?.type === 'GPS' && pos.atStop === false && fresh(window,at,confirmationBudget,receivedAt) &&
+            !fresh(window,at,positionBudget(pos.type),receivedAt)) unchanged.set(src.marker, window[0])
         if (actual.length > 1) routes.push({passage:row,stops:actual})
       } catch (error) {
         if (error instanceof Error && /^HTTP_(401|403)$/.test(error.message)) {

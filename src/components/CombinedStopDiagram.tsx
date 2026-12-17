@@ -1,3 +1,4 @@
+import { positionAgeSeconds } from "../engine/motion";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useLineData, LineSubscription, boardReceptionErrors, type LoadedLine } from "../hooks/useLineData";
 import type { EstimatedArrival } from "../domain/arrivalEstimation";
@@ -248,7 +249,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
   }, [displayedCanonicalStops, nowMs, projection, state.lines, terminalCanonicalKey]);
   const ages = (estimated: boolean) => [...new Set(positionedVehicles
     .filter(v => (v.positionType === "COMPUTED") === estimated)
-    .map(v => Math.floor((nowMs-Date.parse(v.timestamp))/1000)))];
+    .map(v => positionAgeSeconds(v.timestamp, nowMs)))];
   const measures = ages(false);
   const estimates = ages(true);
   const desktopStopLabelIds = useMemo(

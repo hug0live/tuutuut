@@ -160,6 +160,7 @@ export function lab(city = 't2c', time = start) {
     module,
     exports: module.exports,
     Date: Clock,
+    performance,
     fetch,
     console,
     URL,

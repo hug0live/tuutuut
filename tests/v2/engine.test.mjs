@@ -45,7 +45,8 @@ test('trois mesures, retournement, erreur temporelle et mesure future', () => {
     assert.equal(r.conflict, i === 3)
   }
   assert.equal(api.windowOf('2026-02-31T12:00:00Z'), null)
-  assert.equal(api.fresh([0, 2], 1, 60000), false)
+  assert.equal(api.fresh([0, 2], 1, 60000), true)
+  assert.equal(api.fresh([0, 2002], 1, 60000), false)
   assert.equal(api.fresh([0, 2], 60000, 60000), false)
 })
 test('le tableau expire à sa propre échéance et conserve les entrées non suivies', () => {
