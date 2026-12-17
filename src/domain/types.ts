@@ -1,3 +1,5 @@
+import type { BoardDiagnostic } from "./boardDiagnostic";
+
 export type Stop = {
   id: string;
   name: string;
@@ -68,6 +70,7 @@ export type VehiclePosition = {
 export type BoardReception = {
   status: "OK" | "PARTIAL" | "ERROR" | "INVALID" | "UNAVAILABLE";
   receivedAt: string | null;
+  diagnostics?: BoardDiagnostic[];
 };
 
 export type PassageBatch = RealtimePassage[] & { reception?: BoardReception };

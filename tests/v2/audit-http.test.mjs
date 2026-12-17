@@ -275,3 +275,58 @@ test('BR60 real board forecasts qualify only for the selected Perrache platform'
  assert.equal(rejected.reception.status, 'INVALID')
  assert.equal(rejected.length, 0)
 })
+
+test('BR60 diagnostic separates board clock, alert clock, active alerts and platform rejections', async ctx => {
+ const clock = Date.now, fetch = globalThis.fetch
+ ctx.after(() => { Date.now = clock; globalThis.fetch = fetch })
+ const fixture = JSON.parse(readFileSync('tests/v2/fixtures/tcl-br60-20261217.json'))
+ const now = Date.parse(fixture.board.at) + 1000
+ Date.now = () => now
+ const at = delta => new Date(now + delta).toISOString()
+ const stop = 'stop-group:station:S20152'
+ const cases = [
+  ['BOARD_FUTURE', ({board}) => { board.at = at(2000) }],
+  ['BOARD_STALE', ({board}) => { board.at = at(-60000) }],
+  ['BOARD_INVALID_TIMESTAMP', ({board}) => { board.at = 'invalid' }],
+  ['ALERTS_FUTURE', ({alert}) => { alert.at = at(2000) }],
+  ['ALERTS_STALE', ({alert}) => { alert.at = at(-60000) }],
+  ['ALERTS_PRESENT', ({alert}) => { alert.items = [{ id: 'notice-1' }] }],
+  ['STOP_REFERENCE', ({board}) => { board.stop.ref = 'TCL:StopArea:other' }],
+  ['PLATFORM_MISSING', ({board}) => { board.stop.stopPoints = [{ ref: 'TCL:StopPoint:47216' }] }],
+  ['PLATFORM_AMBIGUOUS', ({board}) => { board.stop.stopPoints.push({ ref: 'TCL:StopPoint:10352' }) }],
+ ]
+ for (const [code, mutate] of cases) {
+  const values = structuredClone(fixture)
+  mutate(values)
+  const { network, board, alert, line } = values
+  const runtime = {
+   lineById: new Map([[line.id, line]]),
+   logicalStopMemberIdsById: new Map([[stop, ['10352', '47216']]]),
+   physicalStopParentById: new Map([['10352', 'S20152'], ['47216', 'S20152']]),
+  }
+  const lib = await production()
+  const urls = []
+  globalThis.fetch = async url => {
+   urls.push(url)
+   return Response.json(url.includes('/networks/') ? network : url.endsWith('/alerts') ? alert : board,
+    { headers: { Date: new Date().toUTCString() } })
+  }
+  const result = await lib.httpPassages(runtime, 91, line.id, stop, '1', [line.id])
+  assert.equal(result.reception.status, 'INVALID', code)
+  assert.equal(result.length, 0, code)
+  const [report] = result.reception.diagnostics
+  assert.deepEqual(report.issues.map(issue => issue.code), [code])
+  const source = report.sources.find(row => row.board)
+  assert.deepEqual(source.expectedPlatforms, ['TCL:StopPoint:10352'])
+  assert.equal(source.board.checkedAt, at(0))
+  assert.equal(source.board.budgetMs, 60000)
+  assert.equal(typeof source.board.clock.clientMinusHttpDateMs, 'number')
+  assert.ok(source.board.clock.uncertaintyMs >= 500)
+  if (code === 'BOARD_FUTURE') {
+   assert.equal(source.board.ageMs, -2000)
+   assert.equal(source.board.futureByMs, 2000)
+  }
+  if (code === 'ALERTS_PRESENT') assert.deepEqual(source.alerts.items.map(item => item.id), ['notice-1'])
+  assert.equal(urls.length, 3, 'one network lookup, one board and one alert request')
+ }
+})

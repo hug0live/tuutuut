@@ -1,3 +1,4 @@
+import type { BoardDiagnostic, BoardIssue } from '../domain/boardDiagnostic'
 import { departureHistory } from '../domain/reconcilePassages'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
@@ -11,6 +12,8 @@ export type LoadedLine = Item & {
   vehicles: VehiclePosition[]
   updatedAt: string | null
   reception?: BoardReception
+  diagnostic?: BoardDiagnostic
+  diagnosticBoards?: BoardDiagnostic[]
   passages: RealtimePassage[]
   error: string | null
 }
@@ -84,15 +87,44 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
     pending.current = controller
     const { signal } = controller
     const result = empty(null)
-    const clockStable = () => Math.abs(Date.now() - performance.now() - origin.current) < 1000
+    const clockChangeMs = () => Date.now() - performance.now() - origin.current
+    const clockStable = () => Math.abs(clockChangeMs()) < 1000
+    function diagnostic(issue: BoardIssue): BoardDiagnostic {
+      return {
+        checkedAt: new Date().toISOString(),
+        selection: {
+          stopId: stop, stopName: selection.stop.name, lineId: line.id, directionId: direction.id,
+          directionName: direction.name, selectedDirectionName: selection.directionName,
+        },
+        accepted: 0,
+        sources: [],
+        issues: [issue],
+      }
+    }
+    function checkClock() {
+      if (clockStable()) return
+      result.diagnostic = diagnostic({
+        code: 'CLIENT_CLOCK_CHANGED', expected: 'variation absolue inférieure à 1 000 ms',
+        received: Math.round(clockChangeMs()),
+      })
+      throw new Error('Horloge à vérifier')
+    }
     try {
       const lines = await adapter.getLinesByStop(stop)
       const matched = lines.filter((x) => x.id === line.id && x.shortName === line.shortName)
       const directions = matched[0]?.directions?.filter(
         (d) => d.id === direction.id && d.name === direction.name,
       )
-      if (matched.length !== 1 || directions?.length !== 1 || selection.directionName !== direction.name)
+      if (matched.length !== 1 || directions?.length !== 1 || selection.directionName !== direction.name) {
+        result.diagnostic = diagnostic({
+          code: 'FAVORITE_MISMATCH',
+          expected: { line: { id: line.id, shortName: line.shortName }, direction, stop },
+          received: lines.filter(x => x.id === line.id || x.shortName === line.shortName).map(x => ({
+            id: x.id, shortName: x.shortName, directions: x.directions,
+          })),
+        })
         throw new Error('Arrêt ou direction à revalider')
+      }
       result.lineStops = await adapter.getLineStops(line.id, direction.id, stop)
       if (signal.aborted) return
       const passages = await adapter.getRealtimePassages(stop, [
@@ -110,7 +142,7 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
         result.updatedAt = result.reception.receivedAt
         if (result.reception.status !== 'OK') result.error = boardReceptionErrors[result.reception.status]
       }
-      if (!clockStable()) throw new Error('Horloge à vérifier')
+      checkClock()
       if (!subscription.current && adapter.watchBoard) {
         const scope = new AbortController()
         subscription.current = scope
@@ -157,12 +189,19 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
         result.error = [result.error, 'Calendrier expiré'].filter(Boolean).join(' · ')
       if (coverage === 'FUTURE')
         result.error = [result.error, 'Calendrier à venir'].filter(Boolean).join(' · ')
-      if (!clockStable()) throw new Error('Horloge à vérifier')
+      checkClock()
     } catch (error) {
       if (!signal.aborted) {
         gps.current = {}
         resetBoard()
-        publish(empty(reason(error)))
+        publish({
+          ...empty(reason(error)),
+          diagnostic: result.diagnostic ?? diagnostic({ code: 'SUBSCRIPTION_ERROR', received: reason(error) }),
+          // Retain the report for the diagnostic, without publishing any rejected rows.
+          ...(result.reception?.diagnostics ? {
+            diagnosticBoards: result.reception.diagnostics,
+          } : {}),
+        })
       }
       return
     }

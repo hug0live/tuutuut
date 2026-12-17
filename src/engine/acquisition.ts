@@ -110,9 +110,12 @@ export function normalize(
 type Entry = { controller: AbortController; users: number; expires: number; promise: Promise<unknown> }
 export class Requests {
   private entries = new Map<string, Entry>()
-  private receipts = new WeakMap<object, string>()
-  receivedAt(value: unknown): string | null {
+  private receipts = new WeakMap<object, { receivedAt: string; httpDate: string | null; elapsedMs: number; headersAt: string }>()
+  timing(value: unknown) {
     return value !== null && typeof value === "object" ? this.receipts.get(value) ?? null : null
+  }
+  receivedAt(value: unknown): string | null {
+    return this.timing(value)?.receivedAt ?? null
   }
   private blocked = new Map<string, number>()
   constructor(private prefix: string) {}
@@ -164,12 +167,15 @@ export class Requests {
     const timeout = AbortSignal.timeout(8000)
     const abort = () => controller.abort()
     timeout.addEventListener('abort', abort)
+    const started = performance.now()
     try {
       const response = await fetch(this.prefix + '/' + path, {
         cache: 'no-store',
         signal: controller.signal,
         headers: { Accept: 'application/json' },
       })
+      const headersAt = new Date()
+      const elapsedMs = Math.round(performance.now() - started)
       if (controller.signal.aborted) throw new Rejected('CANCELLED')
       if (!response.ok) {
         if ([401, 403, 429].includes(response.status)) {
@@ -189,7 +195,14 @@ export class Requests {
         throw new Rejected('HTML')
       try {
         const value: unknown = await response.json()
-        if (value !== null && typeof value === "object") this.receipts.set(value,new Date().toISOString())
+        if (value !== null && typeof value === "object") {
+          this.receipts.set(value, {
+            receivedAt: new Date().toISOString(),
+            httpDate: response.headers?.get('Date') ?? null,
+            elapsedMs,
+            headersAt: headersAt.toISOString(),
+          })
+        }
         return value
       } catch {
         throw new Rejected('JSON')

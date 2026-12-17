@@ -9,6 +9,7 @@ import { useAppStore } from "../store/useAppStore";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
 import { NextArrivalCard } from "./NextArrivalCard";
+import { BoardDiagnostics } from "./BoardDiagnostics";
 import { StopMarker } from "./StopMarker";
 import { VehicleMarker } from "./VehicleMarker";
 import { revealMobileVehicle } from "./revealMobileVehicle";
@@ -348,6 +349,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
         {receipt ? <p className="receipt" data-status={receiptStatus}>Réception {receipt}</p> : null}
       </header>
 
+      <BoardDiagnostics stopId={selection.stop.id} lines={state.lines} />
       {notices && !routeUnavailable ? <div className="inline-warning" role="status">{notices}</div> : null}
       <div className="stop-board__body">
         <div className="departure-board" aria-label="Prochains départs">

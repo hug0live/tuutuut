@@ -31,6 +31,7 @@ export function departures(
   now: number,
   budget: number,
   destination?: string,
+  noteRejection?: (code: string) => void,
 ): Forecast[] {
   const at = board.at
   if (
@@ -39,8 +40,10 @@ export function departures(
     !text(stopRef) ||
     board.stopPointRef !== stopRef ||
     !Array.isArray(board.departures)
-  )
+  ) {
+    noteRejection?.('FORECAST_BOARD_INVALID')
     return []
+  }
   const expires = instant(at) + budget
   // Resolve contradictions before dropping withdrawals. Neither list order nor
   // a marker alone establishes which visit to a repeated stop is intended.
@@ -60,13 +63,26 @@ export function departures(
     else if (existing.signature !== signature) existing.conflict = true
   }
   return [...groups.values()].flatMap(({row, conflict}) => {
-    if (conflict || (destination !== undefined && row.destination !== destination) ||
-        !permitted(row, 'departure')) return []
+    if (conflict) {
+      noteRejection?.('FORECAST_CONFLICT')
+      return []
+    }
+    if (destination !== undefined && row.destination !== destination) {
+      noteRejection?.('FORECAST_DESTINATION')
+      return []
+    }
+    if (!permitted(row, 'departure')) {
+      noteRejection?.('FORECAST_PICKUP_NOT_PERMITTED')
+      return []
+    }
     const plannedTime = text(row.aimedTime) && Number.isFinite(instant(row.aimedTime)) ? row.aimedTime : null
     const realtime =
       row.realtime === true && text(row.expectedTime) && Number.isFinite(instant(row.expectedTime))
     const time = realtime ? row.expectedTime : plannedTime
-    if (!text(time) || !(instant(time) > now)) return []
+    if (!text(time) || !(instant(time) > now)) {
+      noteRejection?.(text(time) ? 'FORECAST_ELAPSED' : 'FORECAST_TIME_MISSING')
+      return []
+    }
     return [
       {
         time,

@@ -265,3 +265,27 @@ test("line selector displays every selected number and preserves empty/disabled 
   assert.match(render([]), />Choisir des lignes</);
   assert.match(render([], true), />Choisir une direction</);
 });
+
+test("the installed app bypasses Cache Storage for Bus Tracker HTTP boards and alerts", async () => {
+  const { runInNewContext } = await import("node:vm");
+  const handlers = new Map();
+  const network = [];
+  runInNewContext(await read("public/sw.js"), {
+    URL,
+    self: {
+      location: new URL("https://tuutuut.example/sw.js?v=test"),
+      addEventListener: (type, handler) => handlers.set(type, handler)
+    },
+    fetch: async (request) => { network.push(request.url); return { ok: true }; },
+    caches: { open: () => assert.fail("HTTP feeds must never use Cache Storage") }
+  });
+  const urls = ["departures?direction=departures&lineId=38724", "alerts"].map(
+    endpoint => "https://tuutuut.example/api/bus-tracker/stops/TCL%3AStopArea%3AS20152/" + endpoint
+  );
+  for (const url of urls) {
+    let response;
+    handlers.get("fetch")({ request: { url, method: "GET", mode: "cors" }, respondWith: value => { response = value; } });
+    assert.ok((await response).ok);
+  }
+  assert.deepEqual(network, urls);
+});

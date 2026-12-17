@@ -364,3 +364,24 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
   .route-panel__header { padding: 7px 8px 0; gap: 2px 6px; }
   .route-panel__message, .route-legend { padding: 5px 8px; }
 }
+
+.board-diagnostics {
+  margin: 8px 10px 0;
+  color: var(--muted);
+  font-size: .79rem;
+  overflow-wrap: anywhere;
+}
+.board-diagnostics summary { cursor: pointer; min-height: 32px; padding-block: 6px; color: var(--accent); }
+.board-diagnostics[open] { padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.board-diagnostics p { margin-block: 4px; }
+.board-diagnostics textarea {
+  display: block;
+  width: 100%;
+  margin-block: 8px;
+  padding: 8px;
+  resize: vertical;
+  font: .78rem/1.45 ui-monospace, monospace;
+  color: var(--ink);
+  background: var(--soft);
+  border: 1px solid var(--border);
+}

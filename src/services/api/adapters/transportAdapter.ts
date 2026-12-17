@@ -152,6 +152,7 @@ export function createTransportAdapter(config: TransportAdapterConfig): Transpor
       const reception: BoardReception | undefined = receptions.length ? {
         status: receptions.every(r=>r.status===receptions[0]!.status) ? receptions[0]!.status : 'PARTIAL',
         receivedAt: receptions.flatMap(r=>r.receivedAt ? [r.receivedAt] : []).sort().at(-1) ?? null,
+        diagnostics: receptions.flatMap(r=>r.diagnostics ?? []),
       } : undefined
       const passages: PassageBatch = rows.some(x=>x.length) ? withCoverage(
         rows.flat().sort((a,b)=>Date.parse(a.expectedAt)-Date.parse(b.expectedAt)).slice(0,16).concat(planned),
