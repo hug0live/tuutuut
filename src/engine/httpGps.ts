@@ -199,7 +199,9 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   if (next < 1 || stops.filter(s=>s.stopId === nextId).length !== 1) return reject("GEOMETRY_NEXT_STOP_NOT_BRACKETED", { nextId, approach: stops.map(stop => stop.stopId) })
   let previous = stops[next-1]!
   const path = coordinates(pathValue)
-  if (path.length < 2) return reject("GEOMETRY_PATH_INVALID")
+  const positionRadiusM = 25
+  const pathDetails = { pathRef: raw.pathRef, pathPointCount: path.length }
+  if (path.length < 2) return reject("GEOMETRY_PATH_INVALID", pathDetails)
   const pos: XY = [p.longitude,p.latitude]
   // Use one metric frame for every projection, so curvilinear distances are comparable.
   const scale = 111320 * Math.cos(pos[1]*Math.PI/180)
@@ -230,8 +232,25 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
     const stop = runtime.stopById.get(stopId)
     return finite(stop?.lon) && finite(stop?.lat) ? along([stop.lon,stop.lat],45) : undefined
   }
-  const s = along(pos,25)
-  if (s === undefined) return reject(ambiguousProjection ? 'GEOMETRY_POSITION_AMBIGUOUS' : 'GEOMETRY_POSITION_OFF_PATH', { radiusM: 25 })
+  const s = along(pos,positionRadiusM)
+  if (s === undefined) {
+    // The qualification projection only considers segments within the radius.
+    // Measure against the full published geometry for the rejection report.
+    const nearest = project(shape,0,0,Number.MAX_VALUE).reduce<ReturnType<typeof project>[number] | undefined>(
+      (best, hit) => !best || hit.distance < best.distance ? hit : best, undefined)
+    return reject(ambiguousProjection ? 'GEOMETRY_POSITION_AMBIGUOUS' : 'GEOMETRY_POSITION_OFF_PATH', {
+      ...pathDetails,
+      radiusM: positionRadiusM,
+      distanceM: nearest?.distance ?? null,
+      // Coordinates in the report are named to avoid latitude/longitude ambiguity.
+      nearestSegment: nearest ? path.slice(nearest.index,nearest.index+2).map(([longitude,latitude]) => ({latitude,longitude})) : null,
+      nearestSegmentIndex: nearest?.index ?? null,
+      nearestSegmentProgress: nearest?.progress ?? null,
+      previousStopRef: prefix + previous.stopId,
+      nextStopRef: prefix + nextId,
+      targetStopRef: src.stopRef,
+    })
+  }
   const end = stopDistance(target)
   let a = stopDistance(previous.stopId), b = stopDistance(nextId)
   // The list of upcoming calls can advance before BT renews its fix.
@@ -331,6 +350,8 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
         const row = board ?? (online && candidate ? watchedCall(online, candidate, d, at) : undefined)
         trace.observed = { at: new Date(at).toISOString(), recordedAt: pos?.recordedAt, positionType: pos?.type,
           atStop: pos?.atStop, journeyRef: object(d) ? d.journeyRef : undefined,
+          ...(object(d) && text(d.pathRef) ? { pathRef: d.pathRef } : {}),
+          ...(finite(pos?.latitude) && finite(pos?.longitude) ? { latitude: pos.latitude, longitude: pos.longitude } : {}),
           ...(row?.sourceJourney ? { stopRef:row.sourceJourney.stopRef } : {}) }
         if (!row) {
           report('VEHICLE_WATCHED_CALL_MISMATCH', { direction: object(d) ? d.direction : undefined,
@@ -341,6 +362,7 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
         const receivedAt = Number.isFinite(receipt) ? Math.min(at, receipt) : at
         const candidates = courseApproaches(runtime,row,d,at,report)
         if (!candidates.length) continue
+        trace.approaches = candidates.map(stops => stops.map(stop => stop.stopId))
         let actual = commonApproach(candidates)
         const window = windowOf(pos?.recordedAt)
         const issue = positionIssue(pos, at, receivedAt)

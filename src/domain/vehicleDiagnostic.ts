@@ -6,7 +6,11 @@ export type VehicleTrace = {
   marker?: string
   vehicleId?: string
   number?: string
-  observed?: { at: string; recordedAt: unknown; positionType: unknown; atStop: unknown; journeyRef: unknown; stopRef?: string }
+  observed?: {
+    at: string; recordedAt: unknown; positionType: unknown; atStop: unknown; journeyRef: unknown
+    pathRef?: string; latitude?: number; longitude?: number; stopRef?: string
+  }
+  approaches?: string[][]
   checks: VehicleCheck[]
 }
 

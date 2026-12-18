@@ -8,6 +8,15 @@ import type { BoardReception, LineStop, RealtimePassage, VehiclePosition, WatchS
 import type { Coverage } from '../engine/schedule'
 
 type Item = WatchSelection['lines'][number]
+type ClockSample = { wallMs: number; monotonicMs: number }
+const readClock = (): ClockSample => ({ wallMs: Date.now(), monotonicMs: performance.now() })
+function clockInterval(start: ClockSample, end: ClockSample) {
+  const wallElapsedMs = end.wallMs - start.wallMs
+  const monotonicElapsedMs = end.monotonicMs - start.monotonicMs
+  return { wallElapsedMs, monotonicElapsedMs, deltaMs: wallElapsedMs - monotonicElapsedMs }
+}
+type ClockResume = ReturnType<typeof clockInterval> & { hiddenAt: string; resumedAt: string }
+
 export type LoadedLine = Item & {
   lineStops: LineStop[]
   vehicles: VehiclePosition[]
@@ -16,6 +25,7 @@ export type LoadedLine = Item & {
   diagnostic?: BoardDiagnostic
   diagnosticBoards?: BoardDiagnostic[]
   vehicleDiagnostic?: VehicleDiagnostic
+  clockResume?: ClockResume
   passages: RealtimePassage[]
   error: string | null
 }
@@ -57,11 +67,16 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
   }
   const gps = useRef({})
   const pending = useRef<AbortController | null>(null)
-  const origin = useRef(Date.now() - performance.now())
+  const origin = useRef(readClock())
+  const hiddenAt = useRef<ClockSample | null>(null)
+  const clockResume = useRef<ClockResume | undefined>(undefined)
   const { line, direction } = item
   const stop = selection.stop.id
   function empty(error: string | null): LoadedLine {
-    return { ...item, lineStops: [], vehicles: [], updatedAt: null, passages: [], error }
+    return {
+      ...item, lineStops: [], vehicles: [], updatedAt: null, passages: [], error,
+      ...(clockResume.current ? { clockResume: clockResume.current } : {}),
+    }
   }
   useEffect(() => {
     function suspend() {
@@ -71,16 +86,34 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
       pending.current?.abort()
       publish(empty('Actualisation suspendue'))
     }
+    function visibilityChanged() {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt.current ??= readClock()
+        suspend()
+      } else if (hiddenAt.current) {
+        const resumed = readClock()
+        clockResume.current = {
+          hiddenAt: new Date(hiddenAt.current.wallMs).toISOString(),
+          resumedAt: new Date(resumed.wallMs).toISOString(),
+          ...clockInterval(hiddenAt.current, resumed),
+        }
+        // The monotonic clock can pause during device sleep. The hidden
+        // subscription was discarded, so start a fresh foreground interval.
+        origin.current = resumed
+        hiddenAt.current = null
+      }
+    }
     window.addEventListener('offline', suspend)
-    document.addEventListener('visibilitychange', suspend)
-    suspend()
+    document.addEventListener('visibilitychange', visibilityChanged)
+    if (document.visibilityState === 'hidden') visibilityChanged()
+    else suspend()
     return () => {
       history.current = departureHistory()
       resetBoard()
       gps.current = {}
       pending.current?.abort()
       window.removeEventListener('offline', suspend)
-      document.removeEventListener('visibilitychange', suspend)
+      document.removeEventListener('visibilitychange', visibilityChanged)
     }
   }, [publish, item])
   usePolling(async () => {
@@ -89,8 +122,8 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
     pending.current = controller
     const { signal } = controller
     const result = empty(null)
-    const clockChangeMs = () => Date.now() - performance.now() - origin.current
-    const clockStable = () => Math.abs(clockChangeMs()) < 1000
+    const clockElapsed = () => clockInterval(origin.current, readClock())
+    const clockStable = () => Math.abs(clockElapsed().deltaMs) < 1000
     function diagnostic(issue: BoardIssue): BoardDiagnostic {
       return {
         checkedAt: new Date().toISOString(),
@@ -104,10 +137,11 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
       }
     }
     function checkClock() {
-      if (clockStable()) return
+      const elapsed = clockElapsed()
+      if (Math.abs(elapsed.deltaMs) < 1000) return
       result.diagnostic = diagnostic({
         code: 'CLIENT_CLOCK_CHANGED', expected: 'variation absolue inférieure à 1 000 ms',
-        received: Math.round(clockChangeMs()),
+        received: { referenceAt: new Date(origin.current.wallMs).toISOString(), ...elapsed },
       })
       throw new Error('Horloge à vérifier')
     }

@@ -17,7 +17,7 @@ const reasons: Record<string, string> = {
   PLATFORM_MISSING: "Quai attendu absent de la réponse",
   PLATFORM_AMBIGUOUS: "Quai attendu présent plusieurs fois",
   FAVORITE_MISMATCH: "Favori différent du catalogue actuel",
-  CLIENT_CLOCK_CHANGED: "Horloge du téléphone modifiée pendant le suivi",
+  CLIENT_CLOCK_CHANGED: "Écart entre les deux horloges pendant le suivi",
   POSITION_STALE: "Position trop ancienne",
   POSITION_FUTURE: "Position horodatée dans le futur",
   POSITION_AT_STOP: "Véhicule signalé à l’arrêt",
@@ -101,6 +101,7 @@ function ReportView({ stopId, row, latest, last, scheme, vehicleHistory }: {
     caches: cacheNames,
     favorite,
     reception: row.reception?.status ?? null,
+    retourPremierPlan: row.clockResume ?? null,
     latest,
     validationFavoriteOuHorloge: row.diagnostic ?? null,
     lastRejected: last?.report ?? null,
@@ -131,12 +132,19 @@ function ReportView({ stopId, row, latest, last, scheme, vehicleHistory }: {
             <summary>Suivi des véhicules · {row.vehicleDiagnostic.traces.length}</summary>
             {row.vehicleDiagnostic.traces.map((trace, index) => (
               <p key={trace.marker ?? index}>
-                {trace.number ?? trace.vehicleId ?? trace.marker ?? "Source"} · {trace.checks.map(check => reasons[check.code] ?? check.code).join(" / ")}
+                {trace.number ?? trace.vehicleId ?? trace.marker ?? "Source"} · {trace.checks.map(check => {
+                  const reason = reasons[check.code] ?? check.code
+                  const distance = check.details?.distanceM
+                  return typeof distance === "number" && typeof check.details?.radiusM === "number"
+                    ? reason + ` · ${distance.toFixed(1)} m du tracé (limite ${check.details.radiusM} m)`
+                    : reason
+                }).join(" / ")}
               </p>
             ))}
             {scheme.map((check, index) => <p key={index}>{String(check.details?.vehicleId)} · {reasons[check.code] ?? check.code}</p>)}
           </details>
         )}
+        {row.clockResume && <p>Retour au premier plan · écart entre les horloges {Math.round(row.clockResume.deltaMs)} ms</p>}
         <p>L’écart d’horloge estime la différence téléphone − date HTTP. Une valeur négative indique un téléphone en retard. La date HTTP peut provenir du relais.</p>
         <textarea ref={fallback} aria-label="Détails du diagnostic" readOnly value={payload} rows={8} />
         <button type="button" className="ghost-button" onClick={async () => {

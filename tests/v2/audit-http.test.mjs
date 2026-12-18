@@ -517,3 +517,43 @@ test('BR60 bus 2740 is visible on the first fix and tracks repeats, expiry and m
   }
  }
 })
+
+test('BR60 2744 on the published path is visible and off-path rejection reports the measured distance', async ctx => {
+ const clock=Date.now,fetch=globalThis.fetch
+ ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
+ const {at,detail,paths,boardAt,passage:realtime,line,stops,timetable}=JSON.parse(
+  readFileSync('tests/v2/fixtures/tcl-br60-2744-20261218.json'))
+ const rt={lineById:new Map([[line.id,line]]),stopById:new Map(stops.map(s=>[s.id,s])),theoreticalTimetables:timetable}
+ const passage={sourceType:'BOARD',lineId:line.id,physicalStopId:'10352',directionId:'1',
+  destination:realtime.destination,expectedAt:realtime.expectedTime,plannedAt:realtime.aimedTime,
+  expiresAt:Date.parse(boardAt)+60000,
+  sourceJourney:{marker:detail.id,networkId:91,lineId:realtime.lineId,networkRef:'TCL',stopRef:realtime.stopRef}}
+ Date.now=()=>Date.parse(at)
+ for (const latitude of [detail.position.latitude,detail.position.latitude+0.001]) {
+  const d={...detail,position:{...detail.position,latitude}}
+  globalThis.fetch=async url=>Response.json(url.endsWith('/paths')?paths:d)
+  const lib=await production()
+  const rows=await lib.pollStopGps(rt,[],[passage],{})
+  const [trace]=rows.vehicleDiagnostic.traces
+  assert.equal(trace.number,'2744')
+  assert.equal(trace.observed.pathRef,detail.pathRef)
+  assert.equal(trace.observed.latitude,latitude)
+  assert.equal(trace.observed.longitude,detail.position.longitude)
+  assert.equal(trace.approaches[0].at(-1),'10352')
+  if (latitude===detail.position.latitude) {
+   assert.equal(rows.length,1)
+   const projection={projectedStops:rows.courseRoutes[0].stops.map((stop,i)=>({...stop,x:i})),lineY:1}
+   assert.equal(lib.positionVehicles(rows,projection).length,1)
+   continue
+  }
+  assert.equal(rows.length,0)
+  const evidence=trace.checks.find(c=>c.code==='GEOMETRY_POSITION_OFF_PATH').details
+  assert.equal(evidence.radiusM,25)
+  assert.equal(evidence.pathPointCount,paths.path.p.length)
+  assert.equal(evidence.pathRef,detail.pathRef)
+  assert.equal(evidence.targetStopRef,'TCL:StopPoint:10352')
+  assert.ok(evidence.distanceM>100&&evidence.distanceM<130,JSON.stringify(evidence))
+  assert.deepEqual(evidence.nearestSegment,paths.path.p.slice(evidence.nearestSegmentIndex,evidence.nearestSegmentIndex+2)
+   .map(([latitude,longitude])=>({latitude,longitude})))
+ }
+})
