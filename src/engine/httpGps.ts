@@ -196,8 +196,8 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   if (!(expected > now)) return reject("COURSE_DEPARTED", { expected, now })
   let nextId = refs[0]!
   let next = stops.findIndex(s => s.stopId === nextId)
-  if (next < 1 || stops.filter(s=>s.stopId === nextId).length !== 1) return reject("GEOMETRY_NEXT_STOP_NOT_BRACKETED", { nextId, approach: stops.map(stop => stop.stopId) })
-  let previous = stops[next-1]!
+  if (next < 0 || stops.filter(s=>s.stopId === nextId).length !== 1) return reject("GEOMETRY_NEXT_STOP_NOT_BRACKETED", { nextId, approach: stops.map(stop => stop.stopId) })
+  let previous = stops[next-1]
   const path = coordinates(pathValue)
   const positionRadiusM = 25
   const pathDetails = { pathRef: raw.pathRef, pathPointCount: path.length }
@@ -246,25 +246,35 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
       nearestSegment: nearest ? path.slice(nearest.index,nearest.index+2).map(([longitude,latitude]) => ({latitude,longitude})) : null,
       nearestSegmentIndex: nearest?.index ?? null,
       nearestSegmentProgress: nearest?.progress ?? null,
-      previousStopRef: prefix + previous.stopId,
+      previousStopRef: previous ? prefix + previous.stopId : null,
       nextStopRef: prefix + nextId,
       targetStopRef: src.stopRef,
     })
   }
   const end = stopDistance(target)
-  let a = stopDistance(previous.stopId), b = stopDistance(nextId)
-  // The list of upcoming calls can advance before BT renews its fix.
-  // Walk only the ordered, uniquely projected approach to the selected stop.
-  if (a === undefined || b === undefined || a >= b)
-    return reject("GEOMETRY_SEGMENT", { previous: previous.stopId, next: nextId, startM: a, endM: b })
-  while (s < a && next > 1) {
+  let a = previous ? stopDistance(previous.stopId) : undefined
+  let b = stopDistance(nextId)
+  // The announced call and the position can be updated at different times.
+  // Walk the proven approach in either direction, without passing the target.
+  if (b === undefined || (previous && (a === undefined || a >= b)))
+    return reject("GEOMETRY_SEGMENT", { previous: previous?.stopId, next: nextId, startM: a, endM: b })
+  while (a !== undefined && s < a && next > 1) {
     next--
-    nextId = previous.stopId
+    nextId = stops[next]!.stopId
     previous = stops[next-1]!
     b = a
     a = stopDistance(previous.stopId)
     if (a === undefined || a >= b) return reject("GEOMETRY_PREVIOUS_SEGMENT", { previous: previous.stopId, next: nextId, startM: a, endM: b })
   }
+  while (s > b && next < stops.length-1) {
+    previous = stops[next]!
+    nextId = stops[++next]!.stopId
+    a = b
+    b = stopDistance(nextId)
+    if (b === undefined || a >= b) return reject("GEOMETRY_STOP_ORDER", { stop: nextId, positionM: b, previousM: a })
+  }
+  if (!previous || a === undefined)
+    return reject("GEOMETRY_NEXT_STOP_NOT_BRACKETED", { nextId, approach: stops.map(stop => stop.stopId) })
   if (end === undefined) return reject('GEOMETRY_TARGET_OFF_PATH', { target })
   if (!(a < s && s < b && b <= end))
     return reject('GEOMETRY_OUTSIDE_APPROACH', { previous: previous.stopId, next: nextId, positionM: s, startM: a, endM: b, targetM: end })
@@ -284,7 +294,8 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   const trip = raw.journeyRef
   const vehicle: VehiclePosition = { positionType: p.type === 'GPS' ? 'GPS' : 'COMPUTED', vehicleId: String(raw.vehicle.id), markerId: src.marker,
     lineId: passage.lineId, directionId: passage.directionId, timestamp: new Date(window[0]).toISOString(),
-    expiresAt, stopIdPrevious: previous.stopId, stopIdNext: nextId, progressBetweenStops: (s-a)/(b-a) }
+    expiresAt, stopIdPrevious: previous.stopId, stopIdNext: nextId, progressBetweenStops: (s-a)/(b-a),
+    approachStops: stops }
   return { vehicle, episode: JSON.stringify([src.networkId,src.lineId,src.marker,trip,raw.serviceDate,raw.direction,raw.pathRef,target]),
     window, receivedAt, s, lat:p.latitude, lon:p.longitude, trip }
 }

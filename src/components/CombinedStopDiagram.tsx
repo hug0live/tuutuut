@@ -5,7 +5,7 @@ import { useLineData, LineSubscription, boardReceptionErrors, type LoadedLine } 
 import type { EstimatedArrival } from "../domain/arrivalEstimation";
 import { projectLineStops } from "../domain/lineProjection";
 import { reconcilePassages } from "../domain/reconcilePassages";
-import { vehicleVisibilityIssue, projectVehicleOnDiagram, positionVehicles } from "../domain/vehiclePositioning";
+import { vehicleVisibilityIssue, projectVehicleOnDiagram, positionVehicles, extendApproachForVehicles } from "../domain/vehiclePositioning";
 import type { LineStop, RealtimePassage, VehiclePosition, WatchSelection } from "../domain/types";
 import { useAppStore } from "../store/useAppStore";
 import { ErrorState } from "./ErrorState";
@@ -175,12 +175,18 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
   const upcoming = useMemo(() => reconcilePassages(state.passages, nowMs), [state.passages, nowMs]);
   const nextByLine = selection.lines.map(({line,direction}) => upcoming.find(p =>
     p.lineId === line.id && p.directionId === direction.id));
-  const displayedCanonicalStops = buildCanonicalStops(state.lines.map(row => {
+  const displayedLines = state.lines.map(row => {
     const next = upcoming.find(p=>p.lineId===row.line.id && p.directionId===row.direction.id);
-    return next?.approachStops ? {...row,lineStops:next.approachStops} : row;
-  }));
+    const stops = next?.approachStops ?? row.lineStops;
+    const vehicles = row.vehicles.filter(vehicle => vehicle.lineId === row.line.id &&
+      vehicle.directionId === row.direction.id && vehicle.markerId && vehicle.expiresAt !== undefined);
+    const lineStops = extendApproachForVehicles(stops,vehicles,nowMs);
+    return {...row, lineStops, extended:lineStops.length > stops.length};
+  });
+  const displayedCanonicalStops = buildCanonicalStops(displayedLines);
+  const extended = displayedLines.some(row => row.extended);
   const itineraryLabel = nextByLine.length===1 && nextByLine[0]?.approachSource
-    ? (nextByLine[0].approachSource==='BT' ? 'Itinéraire de la course annoncée' : 'Itinéraire du prochain départ · GTFS') : null;
+    ? (extended ? 'Approche des véhicules localisés' : nextByLine[0].approachSource==='BT' ? 'Itinéraire de la course annoncée' : 'Itinéraire du prochain départ · GTFS') : null;
   const terminalCanonicalKey = displayedCanonicalStops.at(-1)?.stopId ?? null;
   const receipt = state.lines.map(row=>{
     const r = row.reception;

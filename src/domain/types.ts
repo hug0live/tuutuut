@@ -62,6 +62,7 @@ export type VehiclePosition = {
   stopIdPrevious?: string;
   stopIdNext?: string;
   progressBetweenStops?: number;
+  approachStops?: LineStop[];
   timestamp: string;
   clockErrorMs?: number;
   expiresAt?: number;
