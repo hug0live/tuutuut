@@ -1,3 +1,4 @@
+import type { VehicleDiagnostic } from "./vehicleDiagnostic";
 import type { BoardDiagnostic } from "./boardDiagnostic";
 
 export type Stop = {
@@ -65,6 +66,12 @@ export type VehiclePosition = {
   clockErrorMs?: number;
   expiresAt?: number;
   status?: VehicleStatus;
+};
+
+export type VehicleBatch = VehiclePosition[] & {
+  lineStops?: LineStop[];
+  courseRoutes?: { passage: RealtimePassage; stops: LineStop[] }[];
+  vehicleDiagnostic?: VehicleDiagnostic;
 };
 
 export type BoardReception = {

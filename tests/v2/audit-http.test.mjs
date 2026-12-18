@@ -482,3 +482,30 @@ test('Lyon T1 uses two qualified observations from a listed vehicle without a bo
  assert.equal(rows[0].positionType,'GPS')
  assert.ok(lib.isVehicleVisible(rows[0],new Set(rows.lineStops.map(s=>s.stopId)),'32103',Date.now()))
 })
+
+test('BR60 2740 real capture distinguishes duplicate, expiry and confirmation on the same trip', async ctx => {
+ const clock=Date.now,fetch=globalThis.fetch
+ ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
+ const {samples,line,stops,timetable,path}=JSON.parse(readFileSync('tests/v2/fixtures/tcl-br60-vehicle-20261218.json'))
+ const rt={lineById:new Map([[line.id,line]]),stopById:new Map(stops.map(s=>[s.id,s])),theoreticalTimetables:timetable}
+ const lib=await production(),scope={}
+ const outcomes=['GPS_WAITING_CONFIRMATION','GPS_REPEAT_NOT_CONFIRMATION','POSITION_STALE','POSITION_ACCEPTED','POSITION_STALE']
+ for (const [i,{received,detail,board,at}] of samples.entries()) {
+  Date.now=()=>received
+  globalThis.fetch=async url=>Response.json(url.endsWith('/paths')?path:detail)
+  const passage={sourceType:'BOARD',lineId:line.id,physicalStopId:'10352',directionId:'1',
+    destination:'Perrache',expectedAt:board.expectedTime,plannedAt:board.aimedTime,
+    expiresAt:Math.min(Date.parse(at)+60000,Date.parse(board.expectedTime)),
+    sourceJourney:{marker:detail.id,networkId:91,lineId:board.lineId,networkRef:'TCL',stopRef:board.stopRef}}
+  const rows=await lib.pollStopGps(rt,[],[passage],scope)
+  const [trace]=rows.vehicleDiagnostic.traces
+  assert.equal(trace.number,'2740')
+  assert.equal(trace.observed.recordedAt,detail.position.recordedAt)
+  assert.equal(trace.checks.at(-1).code,outcomes[i])
+  assert.equal(rows.length,Number(i===3))
+  if(i===3) {
+   const projection={projectedStops:rows.courseRoutes[0].stops.map((stop,i)=>({...stop,x:i})),lineY:1}
+   assert.equal(lib.positionVehicles(rows,projection).length,1)
+  }
+ }
+})

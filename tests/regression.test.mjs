@@ -289,3 +289,13 @@ test("the installed app bypasses Cache Storage for Bus Tracker HTTP boards and a
   }
   assert.deepEqual(network, urls);
 });
+
+test("the vehicle diagnostic distinguishes missing scheme endpoints from non-adjacent stops", async () => {
+  const { projectVehicleOnDiagram } = await loadSource("src/domain/vehiclePositioning.ts");
+  const v = { stopIdPrevious: "A", stopIdNext: "B", progressBetweenStops: .5 };
+  const a = { stopId: "A", sequence: 1, x: 10 };
+  const b = { stopId: "B", sequence: 2, x: 30 };
+  assert.equal(projectVehicleOnDiagram(v,{projectedStops:[a]}).issue,"SCHEME_ENDPOINT_MISSING");
+  assert.equal(projectVehicleOnDiagram(v,{projectedStops:[a,{...b,sequence:3}]}).issue,"SCHEME_ENDPOINTS_NOT_ADJACENT");
+  assert.equal(projectVehicleOnDiagram(v,{projectedStops:[a,b]}).x,20);
+});

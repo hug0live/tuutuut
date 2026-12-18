@@ -16,35 +16,38 @@ export function isVehicleFresh(vehicle: VehiclePosition, nowMs: number): boolean
     && (vehicle.expiresAt===undefined || nowMs<vehicle.expiresAt);
 }
 
-export function isVehicleVisible(
-  vehicle: VehiclePosition,
-  displayedStopIds: Set<string>,
-  terminalStopId: string | null,
-  nowMs: number
-): boolean {
-  if (!isVehicleFresh(vehicle, nowMs)) return false;
+export function vehicleVisibilityIssue(
+  vehicle: VehiclePosition, displayedStopIds: Set<string>, terminalStopId: string | null, nowMs: number
+): string | undefined {
+  if (!isVehicleFresh(vehicle, nowMs)) return "SCHEME_POSITION_EXPIRED";
   if (vehicle.stopIdPrevious === terminalStopId) {
-    return vehicle.status === "STOPPED" &&
-      (vehicle.progressBetweenStops ?? 0) <= 0.04 &&
-      nowMs - Date.parse(vehicle.timestamp) < 6_000;
+    if (vehicle.status !== "STOPPED" || !((vehicle.progressBetweenStops ?? 0) <= 0.04) ||
+        !(nowMs - Date.parse(vehicle.timestamp) < 6_000)) return "SCHEME_PAST_TARGET";
+    return;
   }
-  return Boolean(
-    (vehicle.stopIdPrevious && displayedStopIds.has(vehicle.stopIdPrevious)) ||
-    (vehicle.stopIdNext && displayedStopIds.has(vehicle.stopIdNext))
-  );
+  if (!(vehicle.stopIdPrevious && displayedStopIds.has(vehicle.stopIdPrevious)) &&
+      !(vehicle.stopIdNext && displayedStopIds.has(vehicle.stopIdNext))) return "SCHEME_SEGMENT_NOT_FOUND";
+}
+
+export function isVehicleVisible(
+  vehicle: VehiclePosition, displayedStopIds: Set<string>, terminalStopId: string | null, nowMs: number
+): boolean {
+  return vehicleVisibilityIssue(vehicle, displayedStopIds, terminalStopId, nowMs) === undefined;
+}
+
+export function projectVehicleOnDiagram(vehicle: VehiclePosition, projection: LineProjection): {x: number; issue?: never} | {x: null; issue: string} {
+  const previous = getProjectedStopById(projection.projectedStops, vehicle.stopIdPrevious);
+  const next = getProjectedStopById(projection.projectedStops, vehicle.stopIdNext);
+  if (!previous || !next) return { x: null, issue: "SCHEME_ENDPOINT_MISSING" };
+  if (next.sequence !== previous.sequence + 1) return { x: null, issue: "SCHEME_ENDPOINTS_NOT_ADJACENT" };
+  const progress = vehicle.progressBetweenStops;
+  if (progress === undefined || !(progress >= 0 && progress <= 1)) return { x: null, issue: "SCHEME_PROGRESS_INVALID" };
+  const x = previous.x + (next.x - previous.x) * progress;
+  return Number.isFinite(x) ? { x } : { x: null, issue: "SCHEME_COORDINATE_INVALID" };
 }
 
 export function getVehiclePositionX(vehicle: VehiclePosition, projection: LineProjection): number | null {
-  const previousStop = getProjectedStopById(projection.projectedStops, vehicle.stopIdPrevious);
-  const nextStop = getProjectedStopById(projection.projectedStops, vehicle.stopIdNext);
-
-  const progress = vehicle.progressBetweenStops;
-  if (previousStop && nextStop && progress !== undefined && progress >= 0 && progress <= 1 &&
-      nextStop.sequence === previousStop.sequence + 1) {
-    return previousStop.x + (nextStop.x - previousStop.x) * progress;
-  }
-
-  return null;
+  return projectVehicleOnDiagram(vehicle, projection).x;
 }
 
 export function positionVehicles(vehicles: VehiclePosition[], projection: LineProjection): PositionedVehicle[] {

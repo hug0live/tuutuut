@@ -5,7 +5,7 @@ import type {
   RealtimePassage,
   PassageBatch,
   Stop,
-  VehiclePosition
+  VehicleBatch, VehiclePosition
 } from "../../domain/types";
 
 export type RealtimePassageRequest = {
@@ -24,6 +24,6 @@ export interface TransportAdapter {
   searchStops(query: string): Promise<Stop[]>;
   getLinesByStop(stopId: string): Promise<Line[]>;
   getLineStops(lineId: string, directionId?: string, anchorStopId?: string): Promise<LineStop[]>;
-  getRealtimeVehicles(lineId: string, directionId?: string, anchorStopId?: string,signal?:AbortSignal,scope?: object,passages?:RealtimePassage[]): Promise<VehiclePosition[] & {lineStops?: LineStop[]; courseRoutes?: {passage: RealtimePassage; stops: LineStop[]}[]}>;
+  getRealtimeVehicles(lineId: string, directionId?: string, anchorStopId?: string,signal?:AbortSignal,scope?: object,passages?:RealtimePassage[]): Promise<VehicleBatch>;
   getRealtimePassages(stopId: string, requests?: RealtimePassageRequest[], signal?: AbortSignal, selectedRoutes?: string[]): Promise<PassageBatch>;
 }

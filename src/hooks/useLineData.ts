@@ -1,3 +1,4 @@
+import type { VehicleDiagnostic } from '../domain/vehicleDiagnostic'
 import type { BoardDiagnostic, BoardIssue } from '../domain/boardDiagnostic'
 import { departureHistory } from '../domain/reconcilePassages'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -14,6 +15,7 @@ export type LoadedLine = Item & {
   reception?: BoardReception
   diagnostic?: BoardDiagnostic
   diagnosticBoards?: BoardDiagnostic[]
+  vehicleDiagnostic?: VehicleDiagnostic
   passages: RealtimePassage[]
   error: string | null
 }
@@ -175,9 +177,12 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
           }), {coverage})
         }
         result.vehicles = vehicles
+        if (vehicles.vehicleDiagnostic) result.vehicleDiagnostic = vehicles.vehicleDiagnostic
         if (!result.reception && result.vehicles.length) result.updatedAt = new Date().toISOString()
         else if (!result.reception && !result.passages.some(p => p.sourceType === 'BOARD')) result.error = 'Aucune donnée temps réel disponible'
       } catch (error) {
+        result.vehicleDiagnostic = { checkedAt: new Date().toISOString(), traces: [{ source: 'SYSTEM',
+          checks: [{ code: 'VEHICLE_POLL_ERROR', details: { reason: reason(error) } }] }] }
         result.error = [result.error, reason(error)].filter(Boolean).join(' · ')
       }
       if (signal.aborted) return
@@ -196,6 +201,7 @@ export function LineSubscription({ selection, item, publish }: Subscriber) {
         resetBoard()
         publish({
           ...empty(reason(error)),
+          ...(result.vehicleDiagnostic ? { vehicleDiagnostic: result.vehicleDiagnostic } : {}),
           diagnostic: result.diagnostic ?? diagnostic({ code: 'SUBSCRIPTION_ERROR', received: reason(error) }),
           // Retain the report for the diagnostic, without publishing any rejected rows.
           ...(result.reception?.diagnostics ? {

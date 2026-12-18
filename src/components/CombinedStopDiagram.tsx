@@ -1,11 +1,12 @@
+import type { VehicleCheck } from "../domain/vehicleDiagnostic";
 import { positionAgeSeconds } from "../engine/motion";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useLineData, LineSubscription, boardReceptionErrors, type LoadedLine } from "../hooks/useLineData";
 import type { EstimatedArrival } from "../domain/arrivalEstimation";
 import { projectLineStops } from "../domain/lineProjection";
 import { reconcilePassages } from "../domain/reconcilePassages";
-import { isVehicleVisible, positionVehicles } from "../domain/vehiclePositioning";
-import type { LineStop, RealtimePassage, WatchSelection } from "../domain/types";
+import { vehicleVisibilityIssue, projectVehicleOnDiagram, positionVehicles } from "../domain/vehiclePositioning";
+import type { LineStop, RealtimePassage, VehiclePosition, WatchSelection } from "../domain/types";
 import { useAppStore } from "../store/useAppStore";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
@@ -211,19 +212,29 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
     [selection.lines]
   );
 
-  const positionedVehicles = useMemo(() => {
+  const { positionedVehicles, schemeChecks } = useMemo(() => {
+    const schemeChecks = new Map<string, VehicleCheck[]>();
+    const note = (vehicle: VehiclePosition, code: string) => {
+      const checks = schemeChecks.get(vehicle.lineId) ?? [];
+      checks.push({ code, details: { vehicleId: vehicle.vehicleId, marker: vehicle.markerId,
+        previous: vehicle.stopIdPrevious, next: vehicle.stopIdNext, target: terminalCanonicalKey,
+        recordedAt: vehicle.timestamp, expiresAt: vehicle.expiresAt, progress: vehicle.progressBetweenStops } });
+      schemeChecks.set(vehicle.lineId, checks);
+    };
     const vehicleStyleById = new Map<string, CombinedVehicleStyle>();
     const displayedStopIds = new Set(displayedCanonicalStops.map((stop) => stop.stopId));
     // Vérifier les identités réseau avant de préfixer les clés de rendu par ligne.
     const identities = new Set<string>();
     const conflicts = new Set<string>();
     const candidates = state.lines.flatMap((selectionLine) =>
-      selectionLine.vehicles.filter((vehicle) =>
-        vehicle.lineId === selectionLine.line.id &&
-        vehicle.directionId === selectionLine.direction.id &&
-        vehicle.markerId && vehicle.expiresAt !== undefined &&
-        isVehicleVisible(vehicle, displayedStopIds, terminalCanonicalKey, nowMs)
-      ).map((vehicle) => ({ vehicle, selectionLine }))
+      selectionLine.vehicles.filter(vehicle => {
+        const issue = vehicle.lineId !== selectionLine.line.id || vehicle.directionId !== selectionLine.direction.id ||
+          !vehicle.markerId || vehicle.expiresAt === undefined
+          ? "SCHEME_IDENTITY_MISMATCH"
+          : vehicleVisibilityIssue(vehicle, displayedStopIds, terminalCanonicalKey, nowMs);
+        if (issue) note(vehicle, issue);
+        return !issue;
+      }).map(vehicle => ({ vehicle, selectionLine }))
     );
     for (const { vehicle } of candidates) {
       for (const key of ["vehicle:" + vehicle.vehicleId, "marker:" + vehicle.markerId]) {
@@ -232,7 +243,13 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
       }
     }
     const mergedVehicles = candidates.flatMap(({ vehicle, selectionLine }) => {
-      if (conflicts.has("vehicle:" + vehicle.vehicleId) || conflicts.has("marker:" + vehicle.markerId)) return [];
+      if (conflicts.has("vehicle:" + vehicle.vehicleId) || conflicts.has("marker:" + vehicle.markerId)) {
+        note(vehicle, "SCHEME_DUPLICATE_IDENTITY");
+        return [];
+      }
+      const result = projectVehicleOnDiagram(vehicle, projection);
+      note(vehicle, result.issue ?? "SCHEME_POSITIONED");
+      if (result.x === null) return [];
       const lineColor = selectionLine.line.color ?? "#0b7a75";
       const textColor = selectionLine.line.textColor ?? "#ffffff";
 
@@ -241,11 +258,12 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
       return [{ ...vehicle, vehicleId: renderVehicleId }];
     });
 
-    return positionVehicles(mergedVehicles, projection).map((vehicle) => ({
+    const positionedVehicles = positionVehicles(mergedVehicles, projection).map((vehicle) => ({
       ...vehicle,
       lineColor: vehicleStyleById.get(vehicle.vehicleId)?.lineColor ?? "#0b7a75",
       textColor: vehicleStyleById.get(vehicle.vehicleId)?.textColor ?? "#ffffff"
     }));
+    return { positionedVehicles, schemeChecks };
   }, [displayedCanonicalStops, nowMs, projection, state.lines, terminalCanonicalKey]);
   const ages = (estimated: boolean) => [...new Set(positionedVehicles
     .filter(v => (v.positionType === "COMPUTED") === estimated)
@@ -350,7 +368,7 @@ export function CombinedStopDiagram({ selection }: CombinedStopDiagramProps): JS
         {receipt ? <p className="receipt" data-status={receiptStatus}>Réception {receipt}</p> : null}
       </header>
 
-      <BoardDiagnostics stopId={selection.stop.id} lines={state.lines} />
+      <BoardDiagnostics stopId={selection.stop.id} lines={state.lines} schemeChecks={schemeChecks} />
       {notices && !routeUnavailable ? <div className="inline-warning" role="status">{notices}</div> : null}
       <div className="stop-board__body">
         <div className="departure-board" aria-label="Prochains départs">

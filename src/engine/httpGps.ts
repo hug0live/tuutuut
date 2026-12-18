@@ -3,12 +3,13 @@ import { reconcilePassages } from '../domain/reconcilePassages'
 import { transitMode } from './bindings'
 import { id, finite, object, text, Rejected, type Candidate } from './acquisition'
 import { DeclaredGps, confirmationBudget, positionDeadline } from './devGps'
-import { positionBudget, positionTimeBase, fresh, windowOf, instant, project, diagnosticPath, type XY } from './motion'
+import { positionBudget, positionFutureToleranceMs, positionTimeBase, fresh, windowOf, instant, project, diagnosticPath, type XY } from './motion'
 import { permitted } from './forecasts'
 import { active, buildDateFromSeconds, dateKey, invalidTrips, serviceDayBase } from './schedule'
 import type { CatalogRuntime } from '../services/api/catalogRuntime'
-import type { LineStop, RealtimePassage, VehiclePosition } from '../domain/types'
+import type { LineStop, RealtimePassage, VehiclePosition, VehicleBatch } from '../domain/types'
 
+import type { ReportVehicleCheck, VehicleTrace } from '../domain/vehicleDiagnostic'
 import { trackerHttp as http } from './trackerHttp'
 import { onlineLine, watchedCall, type TrackedStop } from './lineTracking'
 const sessions = new WeakMap<object, { runtime: CatalogRuntime; history: DeclaredGps }>()
@@ -54,7 +55,8 @@ export function serviceMatches(runtime: CatalogRuntime, passage: RealtimePassage
 
 // Narrow the GTFS variants using the actual course's remaining stop sequence.
 // A common prefix before the selected stop is not assumed to be the actual course.
-function courseApproaches(runtime: CatalogRuntime, passage: RealtimePassage, raw: unknown, now: number): LineStop[][] {
+function courseApproaches(runtime: CatalogRuntime, passage: RealtimePassage, raw: unknown, now: number, report: ReportVehicleCheck): LineStop[][] {
+  const reject = (code: string, details?: Record<string, unknown>): LineStop[][] => { report(code, details); return [] }
   const src = passage.sourceJourney
   if (!src || !passage.directionId || !object(raw) || raw.id !== src.marker ||
       raw.networkId !== src.networkId || raw.lineId !== src.lineId ||
@@ -63,27 +65,30 @@ function courseApproaches(runtime: CatalogRuntime, passage: RealtimePassage, raw
       !serviceDayBase(raw.serviceDate,now) ||
       !['INBOUND','OUTBOUND'].includes(String(raw.direction)) ||
       raw.destination !== passage.destination || raw.cancelled || raw.alertConflict ||
-      raw.partial || raw.delta || !Array.isArray(raw.calls) || !raw.calls.length) return []
+      raw.partial || raw.delta || !Array.isArray(raw.calls) || !raw.calls.length) return reject("COURSE_IDENTITY_OR_STATUS")
   const prefix = src.networkRef + ':StopPoint:'
-  if (!src.stopRef.startsWith(prefix)) return []
+  if (!src.stopRef.startsWith(prefix)) return reject("COURSE_STOP_REFERENCE", { stopRef: src.stopRef })
   const target = src.stopRef.slice(prefix.length)
   const refs: string[] = []
   let previousOrder = -1, previousTime = -Infinity
   for (const c of raw.calls) {
     if (!object(c) || !text(c.stopRef) || !c.stopRef.startsWith(prefix) ||
         !finite(c.stopOrder) || !Number.isSafeInteger(c.stopOrder) || c.stopOrder <= previousOrder ||
-        c.callStatus !== 'SCHEDULED' || c.cancelled || c.alertConflict) return []
+        c.callStatus !== 'SCHEDULED' || c.cancelled || c.alertConflict) return reject("COURSE_CALL_INVALID", { call: object(c) ? c.stopRef : null })
     const time = instant(c.expectedTime ?? c.aimedTime)
-    if (!Number.isFinite(time) || time < previousTime) return []
+    if (!Number.isFinite(time) || time < previousTime) return reject("COURSE_CALL_ORDER", { stopRef: c.stopRef })
     previousOrder = c.stopOrder
     previousTime = time
     refs.push(c.stopRef.slice(prefix.length))
   }
-  if (refs.filter(r => r === target).length !== 1) return []
+  if (refs.filter(r => r === target).length !== 1) return reject("COURSE_STOP_NOT_UNIQUE", { target, calls: refs })
   const call = raw.calls[refs.indexOf(target)]
-  if (!object(call) || !permitted(call, 'departure') || !serviceMatches(runtime,passage,raw,call,now) ||
-      !(instant(call.expectedTime) > now) ||
-      (passage.plannedAt && instant(call.aimedTime) !== instant(passage.plannedAt))) return []
+  if (!object(call) || !permitted(call, 'departure')) return reject('COURSE_NO_PICKUP', { target })
+  if (!serviceMatches(runtime,passage,raw,call,now)) return reject('COURSE_GTFS_MISMATCH', {
+    target, journeyRef: raw.journeyRef, serviceDate: raw.serviceDate, direction: raw.direction,
+    aimedTime: call.aimedTime, plannedAt: passage.plannedAt, stopOrder: call.stopOrder,
+  })
+  if (!(instant(call.expectedTime) > now)) return reject('COURSE_DEPARTED', { target, expectedAt: call.expectedTime })
   const variants = runtime.lineById.get(passage.lineId)?.patterns.filter(p =>
     p.headsign === raw.destination && p.stopIds.length >= refs.length) ?? []
   let patterns = variants.filter(p =>
@@ -101,7 +106,7 @@ function courseApproaches(runtime: CatalogRuntime, passage: RealtimePassage, raw
     if (confirmed) patterns = variants.filter(p =>
       approach.every((ref,i) => p.stopIds[p.stopIds.length-refs.length+i] === ref))
   }
-  if (!patterns.length || patterns.some(p => p.directionId !== passage.directionId)) return []
+  if (!patterns.length || patterns.some(p => p.directionId !== passage.directionId)) return reject("COURSE_PATTERN_MISMATCH", { calls: refs, directionId: passage.directionId })
   const unique = new Map<string, LineStop[]>()
   for (const pattern of patterns) {
     const index = pattern.stopIds.length - refs.length + refs.indexOf(target)
@@ -127,6 +132,7 @@ function courseApproaches(runtime: CatalogRuntime, passage: RealtimePassage, raw
     const exact = ids && unique.get(JSON.stringify(ids))
     if (exact) return [exact]
   }
+  if (!unique.size) return reject("COURSE_APPROACH_MISSING", { target })
   return [...unique.values()]
 }
 
@@ -139,7 +145,20 @@ function commonApproach(paths: LineStop[][]): LineStop[] {
   return common.reverse().map((stop,i) => ({...stop,sequence:i+1,distanceFromStart:i}))
 }
 
-function observation(runtime: CatalogRuntime, stops: LineStop[], passage: RealtimePassage, raw: unknown, pathValue: unknown, now: number, receivedAt: number) {
+function positionIssue(pos: Record<string, unknown> | undefined, now: number, receivedAt: number) {
+  if (!pos) return 'POSITION_MISSING'
+  if (pos.type !== 'GPS' && pos.type !== 'COMPUTED') return 'POSITION_TYPE'
+  if (pos.atStop !== false) return 'POSITION_AT_STOP'
+  const window = windowOf(pos.recordedAt)
+  if (!window) return 'POSITION_TIMESTAMP_INVALID'
+  if (window[1] - now > positionFutureToleranceMs) return 'POSITION_FUTURE'
+  if (!fresh(window, now, positionBudget(pos.type), receivedAt)) return 'POSITION_STALE'
+  if (!finite(pos.latitude) || !finite(pos.longitude) || Math.abs(pos.latitude)>90 || Math.abs(pos.longitude)>180)
+    return 'POSITION_COORDINATES'
+}
+
+function observation(runtime: CatalogRuntime, stops: LineStop[], passage: RealtimePassage, raw: unknown, pathValue: unknown, now: number, receivedAt: number, report: ReportVehicleCheck) {
+  const reject = (code: string, details?: Record<string, unknown>): undefined => { report(code, details); return }
   const src = passage.sourceJourney
   if (!src || !passage.directionId || !object(raw) || raw.id !== src.marker || raw.networkId !== src.networkId ||
       raw.lineId !== src.lineId || (raw.networkRef !== undefined && raw.networkRef !== src.networkRef) ||
@@ -148,12 +167,13 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
       !serviceDayBase(raw.serviceDate,now) ||
       !['INBOUND','OUTBOUND'].includes(String(raw.direction)) ||
       raw.destination !== passage.destination || raw.cancelled || raw.alertConflict ||
-      raw.partial || raw.delta || !Array.isArray(raw.calls) || !raw.calls.length || !object(raw.position)) return
+      raw.partial || raw.delta || !Array.isArray(raw.calls) || !raw.calls.length || !object(raw.position)) return reject("POSITION_DETAIL_INVALID")
   const p = raw.position
   const window = windowOf(p.recordedAt)
   const budget = positionBudget(p.type)
-  if ((p.type !== 'GPS' && p.type !== 'COMPUTED') || p.atStop !== false || !fresh(window, now, budget, receivedAt) || !window ||
-      !finite(p.latitude) || !finite(p.longitude) || Math.abs(p.latitude)>90 || Math.abs(p.longitude)>180) return
+  const issue = positionIssue(p, now, receivedAt)
+  if (issue || !window) return reject(issue ?? 'POSITION_TIMESTAMP_INVALID', { recordedAt: p.recordedAt, receivedAt, now, budget })
+  if (!finite(p.longitude) || !finite(p.latitude)) return
   const calls = raw.calls
   const refs: string[] = []
   let previousOrder = -1, previousTime = -Infinity
@@ -161,31 +181,33 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
   for (const c of calls) {
     if (!object(c) || !text(c.stopRef) || !c.stopRef.startsWith(prefix) ||
         !finite(c.stopOrder) || !Number.isSafeInteger(c.stopOrder) || c.stopOrder <= previousOrder ||
-        c.callStatus !== 'SCHEDULED' || c.cancelled || c.alertConflict) return
+        c.callStatus !== 'SCHEDULED' || c.cancelled || c.alertConflict) return reject("POSITION_CALL_INVALID")
     const time = instant(c.expectedTime ?? c.aimedTime)
-    if (!Number.isFinite(time) || time < previousTime) return
+    if (!Number.isFinite(time) || time < previousTime) return reject("POSITION_CALL_ORDER")
     previousOrder = c.stopOrder
     previousTime = time
     refs.push(c.stopRef.slice(prefix.length))
   }
   const target = stops.at(-1)?.stopId
-  if (!target || src.stopRef !== prefix + target || refs.filter(r => r === target).length !== 1) return
+  if (!target || src.stopRef !== prefix + target || refs.filter(r => r === target).length !== 1) return reject("POSITION_TARGET_MISMATCH", { target, expected: src.stopRef })
   const targetCall = calls[refs.indexOf(target)]
-  if (!object(targetCall) || !permitted(targetCall, 'departure') || !serviceMatches(runtime,passage,raw,targetCall,now)) return
+  if (!object(targetCall) || !permitted(targetCall, 'departure') || !serviceMatches(runtime,passage,raw,targetCall,now)) return reject("POSITION_TARGET_INELIGIBLE", { target })
   const expected = instant(targetCall.expectedTime)
-  if (!(expected > now)) return
+  if (!(expected > now)) return reject("COURSE_DEPARTED", { expected, now })
   let nextId = refs[0]!
   let next = stops.findIndex(s => s.stopId === nextId)
-  if (next < 1 || stops.filter(s=>s.stopId === nextId).length !== 1) return
+  if (next < 1 || stops.filter(s=>s.stopId === nextId).length !== 1) return reject("GEOMETRY_NEXT_STOP_NOT_BRACKETED", { nextId, approach: stops.map(stop => stop.stopId) })
   let previous = stops[next-1]!
   const path = coordinates(pathValue)
-  if (path.length < 2) return
+  if (path.length < 2) return reject("GEOMETRY_PATH_INVALID")
   const pos: XY = [p.longitude,p.latitude]
   // Use one metric frame for every projection, so curvilinear distances are comparable.
   const scale = 111320 * Math.cos(pos[1]*Math.PI/180)
   const metric = (q: XY): XY => [(q[0]-pos[0])*scale,(q[1]-pos[1])*111132]
   const shape = path.map(metric)
+  let ambiguousProjection = false
   function along(q: XY, radius: number) {
+    ambiguousProjection = false
     const [x,y] = metric(q)
     const hits = project(shape,x,y,radius)
     if (!hits.length) return undefined
@@ -201,51 +223,61 @@ function observation(runtime: CatalogRuntime, stops: LineStop[], passage: Realti
       else groups.push([hit])
     }
     const minima = groups.map(group=>group.reduce((a,b)=>a.distance<=b.distance?a:b))
-    if (minima.at(-1)!.s-minima[0]!.s>40) return undefined
+    if (minima.at(-1)!.s-minima[0]!.s>40) { ambiguousProjection = true; return undefined }
     return minima.reduce((a,b)=>a.distance<=b.distance?a:b).s
   }
   function stopDistance(stopId: string) {
     const stop = runtime.stopById.get(stopId)
     return finite(stop?.lon) && finite(stop?.lat) ? along([stop.lon,stop.lat],45) : undefined
   }
-  const s = along(pos,25), end = stopDistance(target)
+  const s = along(pos,25)
+  if (s === undefined) return reject(ambiguousProjection ? 'GEOMETRY_POSITION_AMBIGUOUS' : 'GEOMETRY_POSITION_OFF_PATH', { radiusM: 25 })
+  const end = stopDistance(target)
   let a = stopDistance(previous.stopId), b = stopDistance(nextId)
   // The list of upcoming calls can advance before BT renews its fix.
   // Walk only the ordered, uniquely projected approach to the selected stop.
-  if (s === undefined || a === undefined || b === undefined || a >= b) return
+  if (a === undefined || b === undefined || a >= b)
+    return reject("GEOMETRY_SEGMENT", { previous: previous.stopId, next: nextId, startM: a, endM: b })
   while (s < a && next > 1) {
     next--
     nextId = previous.stopId
     previous = stops[next-1]!
     b = a
     a = stopDistance(previous.stopId)
-    if (a === undefined || a >= b) return
+    if (a === undefined || a >= b) return reject("GEOMETRY_PREVIOUS_SEGMENT", { previous: previous.stopId, next: nextId, startM: a, endM: b })
   }
-  if (end === undefined ||
-      !(a < s && s < b && b <= end)) return
+  if (end === undefined) return reject('GEOMETRY_TARGET_OFF_PATH', { target })
+  if (!(a < s && s < b && b <= end))
+    return reject('GEOMETRY_OUTSIDE_APPROACH', { previous: previous.stopId, next: nextId, positionM: s, startM: a, endM: b, targetM: end })
   // Only the occupied segment and remaining approach need to lie on the
   // published shape. Already passed stops may have different platform geometry.
   let last = -Infinity
   for (const stop of stops.slice(next-1)) {
     const at = stopDistance(stop.stopId)
-    if (at === undefined || at <= last) return
+    if (at === undefined || at <= last) return reject("GEOMETRY_STOP_ORDER", { stop: stop.stopId, positionM: at, previousM: last })
     last = at
   }
   // A measured position is not a prediction of when the vehicle crosses the stop.
   // Recheck remaining calls and geometry on each poll; never extrapolate.
   const base = positionTimeBase(window[0], now, receivedAt)
   const expiresAt = Math.min(base+budget, positionDeadline(base,end-s), expected, passage.expiresAt ?? 0)
-  if (!(expiresAt > now)) return
+  if (!(expiresAt > now)) return reject("POSITION_DEADLINE", { expiresAt, now, expected, remainingM: end-s })
   const trip = raw.journeyRef
-  const vehicle: VehiclePosition = { positionType: p.type, vehicleId: String(raw.vehicle.id), markerId: src.marker,
+  const vehicle: VehiclePosition = { positionType: p.type === 'GPS' ? 'GPS' : 'COMPUTED', vehicleId: String(raw.vehicle.id), markerId: src.marker,
     lineId: passage.lineId, directionId: passage.directionId, timestamp: new Date(window[0]).toISOString(),
     expiresAt, stopIdPrevious: previous.stopId, stopIdNext: nextId, progressBetweenStops: (s-a)/(b-a) }
   return { vehicle, episode: JSON.stringify([src.networkId,src.lineId,src.marker,trip,raw.serviceDate,raw.direction,raw.pathRef,target]),
     window, receivedAt, s, lat:p.latitude, lon:p.longitude, trip }
 }
 
-export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], passages: RealtimePassage[], scope: object, signal?: AbortSignal, watch?: TrackedStop): Promise<VehiclePosition[] & {lineStops?: LineStop[]; courseRoutes?: {passage: RealtimePassage; stops: LineStop[]}[]}> {
-  if (suspended || signal?.aborted) return []
+export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], passages: RealtimePassage[], scope: object, signal?: AbortSignal, watch?: TrackedStop): Promise<VehicleBatch> {
+  const traces: VehicleTrace[] = []
+  const diagnostic = () => ({ checkedAt: new Date(Date.now()).toISOString(), traces })
+  if (signal?.aborted) return []
+  if (suspended) {
+    traces.push({source:'SYSTEM', checks:[{code:'VEHICLE_POLL_SUSPENDED'}]})
+    return Object.assign([], { vehicleDiagnostic: diagnostic() })
+  }
   const session = sessions.get(scope)
   const history = session?.runtime === runtime ? session.history : new DeclaredGps()
   sessions.set(scope,{runtime,history})
@@ -268,41 +300,68 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
   const controller = new AbortController()
   const combined = signal ? AbortSignal.any([signal,controller.signal]) : controller.signal
   // A slow or unavailable list must not delay the board-linked detail reads.
-  const discovery = watch ? onlineLine(runtime, watch, combined).catch(() => undefined) : undefined
+  const discovery = watch ? onlineLine(runtime, watch, combined).catch(error => {
+    traces.push({ source: 'SYSTEM', checks: [{ code: 'VEHICLE_LIST_ERROR', details: { reason: String(error) } }] })
+    return undefined
+  }) : undefined
   let online: Awaited<ReturnType<typeof onlineLine>>
   const work = [...queue]
+  const byMarker = new Map<string, ReportVehicleCheck>()
+  for (const [marker, board] of boardByMarker) {
+    if (!board) traces.push({ source:'BOARD', marker, checks:[{ code:'VEHICLE_BOARD_CONFLICT' }] })
+  }
   async function read() {
     while (work.length && !combined.aborted && !suspended) {
       const [marker, { board, candidate, networkId }] = work.shift()!
       const endpoint = 'vehicle-journeys/' + encodeURIComponent(marker)
       const key = String(networkId)
+      const trace: VehicleTrace = { source: board ? 'BOARD' : 'LINE', marker, checks: [] }
+      traces.push(trace)
+      const report: ReportVehicleCheck = (code, details) => {
+        if (trace.checks.length < 20) trace.checks.push({ code, ...(details ? { details } : {}) })
+      }
+      byMarker.set(marker, report)
+      let stage = 'VEHICLE_DETAIL_ERROR'
       try {
         const d = await http.get(endpoint,key,5000,combined)
         const at = Date.now()
+        const vehicle = object(d) && object(d.vehicle) ? d.vehicle : undefined
+        if (id(vehicle?.id)) trace.vehicleId = String(vehicle.id)
+        if (text(vehicle?.number)) trace.number = vehicle.number
+        const pos = object(d) && object(d.position) ? d.position : undefined
         const row = board ?? (online && candidate ? watchedCall(online, candidate, d, at) : undefined)
-        if (!row) continue
+        trace.observed = { at: new Date(at).toISOString(), recordedAt: pos?.recordedAt, positionType: pos?.type,
+          atStop: pos?.atStop, journeyRef: object(d) ? d.journeyRef : undefined,
+          ...(row?.sourceJourney ? { stopRef:row.sourceJourney.stopRef } : {}) }
+        if (!row) {
+          report('VEHICLE_WATCHED_CALL_MISMATCH', { direction: object(d) ? d.direction : undefined,
+            calls: object(d) && Array.isArray(d.calls) ? d.calls.filter(object).map(c => ({stopRef:c.stopRef, expectedAt:c.expectedTime})) : [] })
+          continue
+        }
         const receipt = Date.parse(http.receivedAt(d) ?? '')
         const receivedAt = Number.isFinite(receipt) ? Math.min(at, receipt) : at
-        const candidates = courseApproaches(runtime,row,d,at)
+        const candidates = courseApproaches(runtime,row,d,at,report)
         if (!candidates.length) continue
         let actual = commonApproach(candidates)
-        const pos = object(d) && object(d.position) ? d.position : undefined
         const window = windowOf(pos?.recordedAt)
-        if (pos && (pos.type === 'GPS' || pos.type === 'COMPUTED') &&
-            fresh(window,at,positionBudget(pos.type),receivedAt)) {
+        const issue = positionIssue(pos, at, receivedAt)
+        if (issue) report(issue, { ageMs: window ? at-window[0] : null, receivedAt, budgetMs: positionBudget(pos?.type) })
+        else {
+          stage = 'GEOMETRY_PATH_ERROR'
           const path = await http.get(endpoint+'/paths',key,5000,combined)
           const now = Date.now()
           const checked = candidates.flatMap(stops => {
-            const point = observation(runtime,stops,row,d,path,now,receivedAt)
+            const point = observation(runtime,stops,row,d,path,now,receivedAt,report)
             return point ? [{stops,point}] : []
           })
           if (checked.length) {
             actual = commonApproach(checked.map(c => c.stops))
             // A single common segment must be demonstrated even if several
             // upstream variants remain possible.
-            const point = observation(runtime,actual,row,d,path,now,receivedAt)
+            const point = observation(runtime,actual,row,d,path,now,receivedAt,report)
             if (point) {
               points.push(point)
+              report("POSITION_QUALIFIED", { previous:point.vehicle.stopIdPrevious, next:point.vehicle.stopIdNext, expiresAt:point.vehicle.expiresAt })
               if (!board) mappedRoutes.set(point.vehicle.vehicleId, actual)
             }
           }
@@ -311,6 +370,7 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
             !fresh(window,at,positionBudget(pos.type),receivedAt)) unchanged.set(marker, window[0])
         if (board && actual.length > 1) routes.push({passage:board,stops:actual})
       } catch (error) {
+        report(stage, { reason:String(error) })
         if (error instanceof Error && /^HTTP_(401|403)$/.test(error.message)) {
           suspended = true
           controller.abort()
@@ -332,11 +392,15 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
     }
     if (combined.aborted || suspended) throw new Rejected('Suivi GPS indisponible')
     const now = Date.now()
-    const vehicles = history.update(points,now,unchanged)
+    if (!traces.length) traces.push({ source:'SYSTEM', checks:[{ code:'VEHICLE_NO_CANDIDATE' }] })
+    const vehicles = history.update(points,now,unchanged,(vehicle,code,details) => {
+      if (vehicle.markerId) byMarker.get(vehicle.markerId)?.(code, details)
+    })
     const onlinePaths = vehicles.map(vehicle => mappedRoutes.get(vehicle.vehicleId))
     const onlineApproach = onlinePaths.length && onlinePaths.every(path => path !== undefined)
       ? commonApproach(onlinePaths.filter(path => path !== undefined)) : []
     return Object.assign(vehicles, {
+      vehicleDiagnostic: diagnostic(),
       lineStops: onlineApproach.length > 1 ? onlineApproach : stops,
       courseRoutes: routes.filter(r => (r.passage.expiresAt ?? 0)>now && instant(r.passage.expectedAt)>now),
     })
