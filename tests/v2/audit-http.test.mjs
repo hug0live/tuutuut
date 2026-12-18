@@ -140,13 +140,13 @@ test('Retry-After HTTP date blocks only the matching network and path, then retu
  assert.equal((await get('4')).id,first.id)
  assert.equal(calls,3)
 })
-test('T1 Perrache: a platform change after the target does not invalidate two GPS fixes',async ctx=>{
+test('T1 Perrache: a platform change after the target allows GPS from the first fix',async ctx=>{
  const clock=Date.now,fetch=globalThis.fetch
  ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
  // Production relay, 15 Dec 2026. GTFS subset retains the complete trip.
  const {samples,path,line,stops,timetable}=JSON.parse(readFileSync('tests/v2/fixtures/tcl-perrache-20261215.json'))
  const rt={lineById:new Map([[line.id,line]]),stopById:new Map(stops.map(s=>[s.id,s])),theoreticalTimetables:timetable}
- const run=async mutate=>{
+ const run=async (mutate, visibleOnFirst = false)=>{
   const lib=await production(),scope={}
   let rows
   for(const {received,board,at,detail} of samples){
@@ -160,17 +160,17 @@ test('T1 Perrache: a platform change after the target does not invalidate two GP
     sourceJourney:{marker:board.journeyId,lineId:board.lineId,networkId:board.lineNetworkId,
      networkRef:'TCL',stopRef:board.stopRef}}
    rows=await lib.pollStopGps(rt,[],[passage],scope)
-   if(received===samples[0].received) assert.equal(rows.length,0)
+   if(received===samples[0].received) assert.equal(rows.length,Number(visibleOnFirst))
   }
   return rows
  }
- const rows=await run()
+ const rows=await run(undefined, true)
  assert.equal(rows.length,1)
  assert.equal(rows[0].vehicleId,String(samples[1].detail.vehicle.id))
  assert.ok(api.isVehicleVisible(rows[0],new Set(rows.courseRoutes[0].stops.map(s=>s.stopId)),'32103',Date.now()))
  // BT has advanced the calls by one platform while the recorded fix
  // still lies between Hôtel Région and Sainte-Blandine.
- const upstream=await run(d=>d.calls.shift())
+ const upstream=await run(d=>d.calls.shift(), true)
  assert.equal(upstream.length,1)
  assert.equal(upstream[0].stopIdPrevious,'34875')
  assert.equal(upstream[0].stopIdNext,'34836')
@@ -241,7 +241,7 @@ test('two watches share BT detail and shape across a stale repeat and a 60 s ren
        networkRef:'TCL',stopRef:call.stopRef}}
    return lib.pollStopGps(rt,[],[row],scope)
   }))
-  for(const rows of results)assert.equal(rows.length,seconds===95?1:0)
+  for(const rows of results)assert.equal(rows.length,Number(seconds!==70))
  }
  assert.equal(details,3)
  assert.equal(paths,2)
@@ -396,7 +396,7 @@ test('an untracked board still displays a qualified online vehicle and shares re
    assert.equal(Boolean(board.sourceJourney), sample===samples[1])
    return adapter.getRealtimeVehicles('59','1','7091',undefined,scope,passages)
   }))
-  assert.ok(rows.every(result=>result.length===(sample===samples[1]?1:0)))
+  assert.ok(rows.every(result=>result.length===1))
  }
  assert.ok(rows.every(result=>result[0].vehicleId===String(online.id)))
  assert.equal(urls.filter(u=>u.includes('/networks/')).length,1)
@@ -440,26 +440,30 @@ test('the line list confirms no position without the correct vehicle, direction,
  }
 })
 
-test('Clermont map observations supply a COMPUTED position even with no departure board',async ctx=>{
+test('Clermont map observations supply either position type on the first fix without a board',async ctx=>{
  const clock=Date.now,fetch=globalThis.fetch
  ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
  const {network,online,detail,shape,line,stops,timetable}=JSON.parse(readFileSync('tests/v2/fixtures/t2c-map-20261217.json'))
  const now=Date.parse(detail.position.recordedAt)+5000
  Date.now=()=>now
- const lib=await production()
  const runtime={lineById:new Map([[line.id,line]]),stopById:new Map(stops.map(s=>[s.id,s])),
   logicalStopMemberIdsById:new Map(),theoreticalTimetables:timetable}
- globalThis.fetch=async url=>Response.json(url.includes('/networks/')?network:url.endsWith('/online-vehicles')?[online]:
-  url.endsWith('/paths')?shape:detail)
- const rows=await lib.pollStopGps(runtime,[],[],{},undefined,{networkId:101,route:'A',directionId:'1',stopId:'HOVIR'})
- assert.equal(rows.length,1)
- assert.equal(rows[0].vehicleId,String(online.id))
- assert.equal(rows[0].positionType,'COMPUTED')
- assert.equal(rows[0].timestamp,new Date(detail.position.recordedAt).toISOString())
- assert.ok(lib.isVehicleVisible(rows[0],new Set(rows.lineStops.map(s=>s.stopId)),'HOVIR',now))
+ assert.equal(detail.position.type,'COMPUTED')
+ for (const type of ['COMPUTED','GPS']) {
+  const lib=await production()
+  const position={...detail.position,type}
+  globalThis.fetch=async url=>Response.json(url.includes('/networks/')?network:url.endsWith('/online-vehicles')?[online]:
+   url.endsWith('/paths')?shape:{...detail,position})
+  const rows=await lib.pollStopGps(runtime,[],[],{},undefined,{networkId:101,route:'A',directionId:'1',stopId:'HOVIR'})
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].vehicleId,String(online.id))
+  assert.equal(rows[0].positionType,type)
+  assert.equal(rows[0].timestamp,new Date(position.recordedAt).toISOString())
+  assert.ok(lib.isVehicleVisible(rows[0],new Set(rows.lineStops.map(s=>s.stopId)),'HOVIR',now))
+ }
 })
 
-test('Lyon T1 uses two qualified observations from a listed vehicle without a board marker',async ctx=>{
+test('Lyon T1 displays the first qualified fix from a listed vehicle without a board marker',async ctx=>{
  const clock=Date.now,fetch=globalThis.fetch
  ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
  const {samples,path,line,stops,timetable}=JSON.parse(readFileSync('tests/v2/fixtures/tcl-perrache-20261215.json'))
@@ -476,20 +480,22 @@ test('Lyon T1 uses two qualified observations from a listed vehicle without a bo
    lines:[{id:detail.lineId,references:['TCL:Line:'+line.id],archivedAt:null,type:'TRAMWAY'}]
   }:url.endsWith('/online-vehicles')?[listing]:url.endsWith('/paths')?path:detail)
   rows=await lib.pollStopGps(runtime,[],[],scope,undefined,{networkId:91,route:line.id,directionId:'0',stopId:'32103'})
-  if(received===samples[0].received) assert.equal(rows.length,0)
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].timestamp,new Date(detail.position.recordedAt).toISOString())
  }
  assert.equal(rows.length,1)
  assert.equal(rows[0].positionType,'GPS')
  assert.ok(lib.isVehicleVisible(rows[0],new Set(rows.lineStops.map(s=>s.stopId)),'32103',Date.now()))
 })
 
-test('BR60 2740 real capture distinguishes duplicate, expiry and confirmation on the same trip', async ctx => {
+test('BR60 bus 2740 is visible on the first fix and tracks repeats, expiry and movement', async ctx => {
  const clock=Date.now,fetch=globalThis.fetch
  ctx.after(()=>{Date.now=clock;globalThis.fetch=fetch})
  const {samples,line,stops,timetable,path}=JSON.parse(readFileSync('tests/v2/fixtures/tcl-br60-vehicle-20261218.json'))
  const rt={lineById:new Map([[line.id,line]]),stopById:new Map(stops.map(s=>[s.id,s])),theoreticalTimetables:timetable}
  const lib=await production(),scope={}
- const outcomes=['GPS_WAITING_CONFIRMATION','GPS_REPEAT_NOT_CONFIRMATION','POSITION_STALE','POSITION_ACCEPTED','POSITION_STALE']
+ const outcomes=['GPS_INITIAL_FIX','GPS_REPEATED_FIX','POSITION_STALE','GPS_MOVEMENT_CONFIRMED','POSITION_STALE']
+ let first
  for (const [i,{received,detail,board,at}] of samples.entries()) {
   Date.now=()=>received
   globalThis.fetch=async url=>Response.json(url.endsWith('/paths')?path:detail)
@@ -501,9 +507,11 @@ test('BR60 2740 real capture distinguishes duplicate, expiry and confirmation on
   const [trace]=rows.vehicleDiagnostic.traces
   assert.equal(trace.number,'2740')
   assert.equal(trace.observed.recordedAt,detail.position.recordedAt)
-  assert.equal(trace.checks.at(-1).code,outcomes[i])
-  assert.equal(rows.length,Number(i===3))
-  if(i===3) {
+  assert.ok(trace.checks.some(check=>check.code===outcomes[i]))
+  assert.equal(rows.length,Number([0,1,3].includes(i)))
+  if(i===0) first=rows[0]
+  if(i===1) assert.deepEqual(rows[0],first)
+  if(rows.length) {
    const projection={projectedStops:rows.courseRoutes[0].stops.map((stop,i)=>({...stop,x:i})),lineY:1}
    assert.equal(lib.positionVehicles(rows,projection).length,1)
   }

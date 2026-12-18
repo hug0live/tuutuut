@@ -219,27 +219,27 @@ export function observation(
 }
 
 type Point = NonNullable<ReturnType<typeof observation>>
+type MovementIssue = { code: string; details: Record<string, unknown> }
+
 export class DeclaredGps {
-  private previous = new Map<string, Point>()
-  private accepted = new Set<string>()
-  private latest = new Map<string, Point>()
-  update(points: Point[], now: number, unchanged = new Map<string, number>(),
+  private previousGps = new Map<string, Point>()
+  private latest = new Map<string, { point: Point; movementIssue?: MovementIssue }>()
+  update(points: Point[], now: number,
     report?: (vehicle: VehiclePosition, ...check: Parameters<ReportVehicleCheck>) => void) {
-    const next = new Map<string, Point>()
     const visible: VehiclePosition[] = []
-    const accepted = new Set<string>()
-    // Retain order and first receipt even when a poll cannot display a point.
-    // Once the original window itself is stale, a repeat cannot qualify anyway.
-    for (const [id, point] of this.latest) {
-      if (!fresh(point.window, now, point.vehicle.positionType === 'COMPUTED'
-        ? positionBudget('COMPUTED') : confirmationBudget)) this.latest.delete(id)
+    // Keep the last valid GPS fix for movement checks across missed polls.
+    // Only the current batch can produce a visible position.
+    for (const [id, point] of this.previousGps) {
+      if (!fresh(point.window, now, confirmationBudget, point.receivedAt)) this.previousGps.delete(id)
     }
-    // A repeated, expired fix can confirm the next measurement, never render.
-    for (const [id,prev] of this.previous) {
-      if (prev.vehicle.markerId && unchanged.get(prev.vehicle.markerId) === prev.window[0] &&
-          fresh(prev.window,now,confirmationBudget,prev.receivedAt)) next.set(id,prev)
+    // Retain the original receipt and any movement rejection across repeats.
+    for (const [id, { point, movementIssue }] of this.latest) {
+      const budget = point.vehicle.positionType === 'COMPUTED' && !movementIssue
+        ? positionBudget('COMPUTED') : confirmationBudget
+      if (!fresh(point.window, now, budget)) this.latest.delete(id)
     }
-    for (const point of points) {
+    for (const observed of points) {
+      const point = { ...observed, vehicle: { ...observed.vehicle } }
       const { vehicle, window, episode, lat, lon, s } = point
       const id = vehicle.vehicleId
       if (!fresh(window, now, positionBudget(vehicle.positionType), point.receivedAt)) {
@@ -250,13 +250,14 @@ export class DeclaredGps {
         report?.(vehicle, 'POSITION_DEADLINE', { expiresAt: vehicle.expiresAt, now })
         continue
       }
-      if (points.some(q => q !== point && (q.trip === point.trip || q.vehicle.vehicleId === id || q.vehicle.markerId === vehicle.markerId))) {
+      if (points.some(q => q !== observed && (q.trip === point.trip || q.vehicle.vehicleId === id || q.vehicle.markerId === vehicle.markerId))) {
         report?.(vehicle, 'POSITION_DUPLICATE_IDENTITY')
         continue
       }
       const originalExpiry = vehicle.expiresAt!
       const currentReceipt = point.receivedAt
-      const latest = this.latest.get(id)
+      const last = this.latest.get(id)
+      const latest = last?.point
       const sameEpisode = latest?.episode === episode
       const duplicate = sameEpisode && window[0] === latest.window[0] && window[1] === latest.window[1]
       if (sameEpisode && !duplicate && window[0] <= latest.window[1]) {
@@ -282,22 +283,31 @@ export class DeclaredGps {
         }
       }
       if (vehicle.positionType === 'COMPUTED') {
-        this.latest.set(id, point)
+        const movementIssue = duplicate ? last?.movementIssue : undefined
+        this.latest.set(id, movementIssue ? { point, movementIssue } : { point })
         visible.push(vehicle)
         report?.(vehicle, 'POSITION_ACCEPTED')
         continue
       }
-      const prev = this.previous.get(id)
-      if (prev?.episode === episode && fresh(prev.window,now,confirmationBudget,prev.receivedAt)) {
-        const elapsed = window[0] - prev.window[1]
+      if (duplicate && last?.movementIssue) {
+        report?.(vehicle, last.movementIssue.code, last.movementIssue.details)
+        continue
+      }
+      const prev = this.previousGps.get(id)
+      if (prev?.episode === episode) {
         if (window[0] === prev.window[0] && window[1] === prev.window[1]) {
           if (prev.lat !== lat || prev.lon !== lon) {
             report?.(vehicle, 'POSITION_SAME_TIME_DIFFERENT_COORDINATES', { window })
             continue
           }
-          if (this.accepted.has(id)) accepted.add(id)
-          else report?.(vehicle, 'GPS_REPEAT_NOT_CONFIRMATION', { window })
+          vehicle.expiresAt = Math.min(vehicle.expiresAt!, prev.vehicle.expiresAt!)
+          if (vehicle.expiresAt <= now) {
+            report?.(vehicle, 'POSITION_REPEAT_EXPIRED', { expiresAt: vehicle.expiresAt, now })
+            continue
+          }
+          report?.(vehicle, 'GPS_REPEATED_FIX', { window })
         } else {
+          const elapsed = window[0] - prev.window[1]
           const distance = Math.hypot(
             (lat - prev.lat) * 111132,
             (lon - prev.lon) * 111320 * Math.cos((lat * Math.PI) / 180),
@@ -305,27 +315,23 @@ export class DeclaredGps {
           const advanceM = s - prev.s
           const limitM = (maxSpeed * elapsed) / 1000 + 2 * radius
           if (elapsed <= 0 || advanceM < 0 || Math.max(distance, advanceM) > limitM) {
-            report?.(vehicle, elapsed <= 0 ? 'GPS_CONFIRMATION_ORDER'
-              : advanceM < 0 ? 'GPS_CONFIRMATION_BACKWARD' : 'GPS_CONFIRMATION_SPEED',
-              { elapsedMs: elapsed, advanceM, distanceM: distance, limitM, previousWindow: prev.window, window })
+            const code = elapsed <= 0 ? 'GPS_CONFIRMATION_ORDER'
+              : advanceM < 0 ? 'GPS_CONFIRMATION_BACKWARD' : 'GPS_CONFIRMATION_SPEED'
+            const details = { elapsedMs: elapsed, advanceM, distanceM: distance, limitM, previousWindow: prev.window, window }
+            this.latest.set(id, { point, movementIssue: { code, details } })
+            report?.(vehicle, code, details)
             continue
           }
-          accepted.add(id)
+          report?.(vehicle, 'GPS_MOVEMENT_CONFIRMED', { window, previousWindow: prev.window })
         }
       } else {
-        report?.(vehicle, 'GPS_WAITING_CONFIRMATION', { window, previousWindow: prev?.window,
-          cause: !prev ? 'NO_PREVIOUS_FIX' : prev.episode !== episode ? 'DIFFERENT_COURSE' : 'PREVIOUS_TOO_OLD',
-          budgetMs: confirmationBudget })
+        report?.(vehicle, 'GPS_INITIAL_FIX', { window, budgetMs: confirmationBudget })
       }
-      this.latest.set(id, point)
-      next.set(id, point)
-      if (accepted.has(id)) {
-        visible.push(vehicle)
-        report?.(vehicle, 'POSITION_ACCEPTED')
-      }
+      this.latest.set(id, { point })
+      this.previousGps.set(id, point)
+      visible.push(vehicle)
+      report?.(vehicle, 'POSITION_ACCEPTED')
     }
-    this.previous = next
-    this.accepted = accepted
     return visible
   }
 }

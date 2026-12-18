@@ -2,7 +2,7 @@ import { addScheduledApproaches } from './scheduledApproach'
 import { reconcilePassages } from '../domain/reconcilePassages'
 import { transitMode } from './bindings'
 import { id, finite, object, text, Rejected, type Candidate } from './acquisition'
-import { DeclaredGps, confirmationBudget, positionDeadline } from './devGps'
+import { DeclaredGps, positionDeadline } from './devGps'
 import { positionBudget, positionFutureToleranceMs, positionTimeBase, fresh, windowOf, instant, project, diagnosticPath, type XY } from './motion'
 import { permitted } from './forecasts'
 import { active, buildDateFromSeconds, dateKey, invalidTrips, serviceDayBase } from './schedule'
@@ -293,7 +293,6 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
   for (const [marker, board] of boardByMarker) {
     if (board) queue.set(marker, { board, networkId: board.sourceJourney!.networkId })
   }
-  const unchanged = new Map<string, number>()
   const points: NonNullable<ReturnType<typeof observation>>[] = []
   const routes: { passage: RealtimePassage; stops: LineStop[] }[] = []
   const mappedRoutes = new Map<string, LineStop[]>()
@@ -366,8 +365,6 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
             }
           }
         }
-        if (window && pos?.type === 'GPS' && pos.atStop === false && fresh(window,at,confirmationBudget,receivedAt) &&
-            !fresh(window,at,positionBudget(pos.type),receivedAt)) unchanged.set(marker, window[0])
         if (board && actual.length > 1) routes.push({passage:board,stops:actual})
       } catch (error) {
         report(stage, { reason:String(error) })
@@ -393,7 +390,7 @@ export async function pollStopGps(runtime: CatalogRuntime, stops: LineStop[], pa
     if (combined.aborted || suspended) throw new Rejected('Suivi GPS indisponible')
     const now = Date.now()
     if (!traces.length) traces.push({ source:'SYSTEM', checks:[{ code:'VEHICLE_NO_CANDIDATE' }] })
-    const vehicles = history.update(points,now,unchanged,(vehicle,code,details) => {
+    const vehicles = history.update(points,now,(vehicle,code,details) => {
       if (vehicle.markerId) byMarker.get(vehicle.markerId)?.(code, details)
     })
     const onlinePaths = vehicles.map(vehicle => mappedRoutes.get(vehicle.vehicleId))
